@@ -3,7 +3,7 @@
 A five-in-a-row engine for [Gomocup](https://gomocup.org). Supports freestyle and standard rules on boards up to 20x20.
 
     cmake -S . -B build && cmake --build build
-    ctest --test-dir build --output-on-failure -j3
+    ctest --test-dir build --output-on-failure -j5
 
 Compare two builds (each opening is played twice, colours swapped):
 
@@ -14,5 +14,6 @@ Compare two builds (each opening is played twice, colours swapped):
 | `src/patterns` | Lookup tables: what a line becomes if a colour plays its centre |
 | `src/board` | Position with incrementally updated patterns and evaluation |
 | `src/search` | Alpha-beta search and evaluation |
+| `src/threats` | Solver for forced wins by fours (VCF) and by fours and open threes (VCT) |
 | `src/protocol` | Gomocup text protocol and time management |
 | `tools/match.py` | Match runner with Elo and SPRT; works with any Gomocup-protocol engine |

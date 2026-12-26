@@ -15,7 +15,7 @@ else()
   add_compile_options(-Wall -Wextra)
 endif()
 
-add_library(engine STATIC src/patterns.cpp src/board.cpp src/search.cpp)
+add_library(engine STATIC src/patterns.cpp src/board.cpp src/search.cpp src/threats.cpp)
 target_include_directories(engine PUBLIC src)
 
 # Gomocup requires the "pbrain-" prefix, and "64" in the name of x64 builds.
@@ -28,7 +28,9 @@ endif()
 enable_testing()
 add_executable(engine_tests tests/engine_tests.cpp)
 target_link_libraries(engine_tests PRIVATE engine)
-add_test(NAME engine COMMAND engine_tests)
+foreach(part basic proofs-freestyle proofs-standard)
+  add_test(NAME engine-${part} COMMAND engine_tests ${part})
+endforeach()
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_FOUND)
   add_test(NAME protocol COMMAND Python3::Interpreter

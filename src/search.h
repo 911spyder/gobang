@@ -5,7 +5,7 @@
 #include <memory>
 #include <string>
 
-#include "board.h"
+#include "threats.h"
 
 constexpr int SCORE_MATE = 30000;
 constexpr int SCORE_MATE_BOUND = 29000;  // beyond this: a win or loss found by search
@@ -64,7 +64,10 @@ private:
     Cell killers_[MAX_PLY + 1][2] = {};
     Limits limits_;
     uint64_t nodes_ = 0;
+    uint64_t nextClockCheck_ = 0;
+    ThreatSolver solver_;
     bool stopped_ = false;
+    int refuted_[BOARD_CELLS] = {};  // scores of root moves proven to lose, else 0
     Cell rootMove_ = NO_CELL;
     int rootScore_ = 0;
 };

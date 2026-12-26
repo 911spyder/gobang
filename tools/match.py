@@ -8,6 +8,7 @@ interval and, with --sprt ELO0 ELO1, stops once either hypothesis is accepted
 Example: tools/match.py build/pbrain-gobang64 old/pbrain-gobang64 --turn 100 -n 200
 """
 import argparse
+import itertools
 import math
 import os
 import queue
@@ -191,6 +192,7 @@ def main():
     parser.add_argument("--grace", type=int, default=50, help="ms of overrun tolerated")
     parser.add_argument("--nodes", type=int, default=0, help="node limit (this project's engine only)")
     parser.add_argument("--memory", type=int, default=350, help="MB")
+    parser.add_argument("--openings", help="file with one opening per line, as from tools/make_openings.py")
     parser.add_argument("--plies", type=int, default=5, help="stones in each random opening")
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("-j", "--jobs", type=int, default=max((os.cpu_count() or 2) // 2, 1),
@@ -201,8 +203,16 @@ def main():
 
     rng = random.Random(args.seed)
     todo = queue.Queue()
-    for _ in range(args.pairs):
-        todo.put(random_opening(rng, args.size, args.plies))
+    if args.openings:
+        with open(args.openings) as f:
+            openings = [[tuple(map(int, move.split(","))) for move in line.split()] for line in f if line.strip()]
+        rng.shuffle(openings)
+        if len(openings) < args.pairs:
+            parser.error(f"only {len(openings)} openings for {args.pairs} pairs")
+    else:
+        openings = (random_opening(rng, args.size, args.plies) for _ in range(args.pairs))
+    for opening in itertools.islice(openings, args.pairs):
+        todo.put(opening)
     lock, stop = threading.Lock(), threading.Event()
     pairs, tally, forfeits = [], [0, 0, 0], {}
     bound = math.log(0.95 / 0.05)
@@ -243,6 +253,7 @@ def main():
                     if abs(ratio) >= bound and len(pairs) >= 10:
                         text += f"  accepted: Elo {'>=' if ratio > 0 else '<='} {args.sprt[ratio > 0]:g}"
                         stop.set()
+                text += f"  split pairs {sum(p == 0.5 for p in pairs) / len(pairs):.0%}"
                 if len(pairs) % 10 == 0 or stop.is_set() or len(pairs) == args.pairs:
                     print(text, flush=True)
 

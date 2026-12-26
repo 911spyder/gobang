@@ -1,5 +1,6 @@
 #include <cstdio>
 #include <random>
+#include <string>
 
 #include "search.h"
 
@@ -137,6 +138,65 @@ static void testTactics() {
     CHECK(r.score >= SCORE_MATE_BOUND);
 }
 
+// Plays out claimed wins: every first reply must leave a win, and so must every
+// position of a playout in which the defender mixes sensible and random moves.
+static void testSolverProofs(Rule rule) {
+    using Clock = ThreatSolver::Clock;
+    std::mt19937 rng(7);
+    ThreatSolver solver;
+    int wins[2] = {};
+    for (int trial = 0; trial < 400; ++trial) {
+        Board b(15, rule);
+        for (int stones = 0; stones < (trial % 2 ? 14 : 28);) {
+            Cell c = toCell(3 + int(rng() % 9), 3 + int(rng() % 9));
+            if (b.empty(c)) b.play(c), ++stones;
+        }
+        for (bool threes : {false, true}) {
+            solver.clear();
+            auto solve = [&](Board& p) {
+                return threes ? solver.vct(p, 200000, Clock::time_point::max()) : solver.vcf(p, 200000);
+            };
+            Color us = b.sideToMove();
+            ThreatSolver::Win win = solve(b);
+            if (!win || win.plies < 5) continue;
+            ++wins[threes];
+            Board after = b;
+            after.play(win.move);
+            for (Cell reply : b.cells()) {
+                if (!after.empty(reply)) continue;
+                CHECK(!after.count(~us, C_FIVE));
+                after.play(reply);
+                CHECK(solve(after));
+                after.undo();
+            }
+            Board game = b;
+            bool won = false;
+            for (int turn = 0; turn < 40 && !won; ++turn) {
+                ThreatSolver::Win next = solve(game);
+                CHECK(next);
+                if (!next) break;
+                won = makesFive(game, next.move, us);
+                game.play(next.move);
+                if (won) break;
+                Cell reply = NO_CELL;
+                if (game.count(us, C_FIVE)) {
+                    reply = game.find(us, C_FIVE);
+                } else {
+                    std::vector<Cell> replies;
+                    if (game.count(us, C_OPEN_FOUR)) game.forEachDefence([&](Cell c) { replies.push_back(c); });
+                    else for (Cell c : game.cells()) if (game.empty(c)) replies.push_back(c);
+                    reply = replies[rng() % replies.size()];
+                }
+                CHECK(!makesFive(game, reply, ~us));
+                game.play(reply);
+            }
+            CHECK(won);
+        }
+    }
+    std::printf("solver proofs checked: %d by fours, %d by threats\n", wins[0], wins[1]);
+    CHECK(wins[0] >= 10 && wins[1] >= 30);
+}
+
 static void testLimits() {
     Board b = parse({"", "", "", "....X.O", ".....XO"}, BLACK);
     Searcher s;
@@ -153,12 +213,18 @@ static void testLimits() {
     CHECK(Searcher().search(b, limits).move == Searcher().search(b, limits).move);
 }
 
-int main() {
-    for (int size : {5, 15, 20})
-        for (Rule rule : {Rule::Freestyle, Rule::Standard}) testIncremental(size, rule);
-    testRules();
-    testTactics();
-    testLimits();
+// Without arguments runs everything; otherwise only the named part.
+int main(int argc, char** argv) {
+    std::string part = argc > 1 ? argv[1] : "";
+    if (part.empty() || part == "proofs-freestyle") testSolverProofs(Rule::Freestyle);
+    if (part.empty() || part == "proofs-standard") testSolverProofs(Rule::Standard);
+    if (part.empty() || part == "basic") {
+        for (int size : {5, 15, 20})
+            for (Rule rule : {Rule::Freestyle, Rule::Standard}) testIncremental(size, rule);
+        testRules();
+        testTactics();
+        testLimits();
+    }
     std::printf(failures ? "%d checks failed\n" : "all engine tests passed\n", failures);
     return failures != 0;
 }

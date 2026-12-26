@@ -44,9 +44,21 @@ Board::Board(int size, Rule rule) : size_(size), rule_(rule), tables_(&PatternTa
     }
 }
 
+Cell Board::find(Color color, CellClass k) const {
+    assert(k >= C_OPEN_THREE);
+    for (int w = 0; w < WORDS; ++w)
+        for (uint64_t bits = threats_[color][w]; bits; bits &= bits - 1) {
+            Cell c = Cell(w * 64 + std::countr_zero(bits));
+            if (cellClass(color, c) == k) return c;
+        }
+    return NO_CELL;
+}
+
 void Board::account(Cell c, int sign) {
     for (Color color : {BLACK, WHITE}) {
-        count_[color][cellClass(color, c)] += sign;
+        CellClass k = cellClass(color, c);
+        count_[color][k] += sign;
+        if (k >= C_OPEN_THREE) threats_[color][c / 64] ^= uint64_t(1) << (c % 64);
         value_[color] += sign * cellValue(color, c);
     }
 }
