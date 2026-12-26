@@ -23,6 +23,8 @@ constexpr int NODE_WIDTH = 12;
 // Pruning settings, found by matches. Scores are in units of EVAL_SCALE.
 // Larger: late moves are searched more deeply.
 constexpr double REDUCTION_DIVISOR = 2.0;
+// Moves that make or prevent a threat are searched one ply less deeply from this one on.
+constexpr int LATE_THREAT = 4;
 // Up to LATE_MOVE_DEPTH, quiet moves after the first BASE + depth^2 / 2 are skipped.
 constexpr int LATE_MOVE_BASE = 6;
 constexpr int LATE_MOVE_DEPTH = 8;
@@ -225,6 +227,10 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
             if (depth >= 2 && quiet && i >= 2) {
                 reduction = int(0.5 + std::log(depth) * std::log(i + 1) / REDUCTION_DIVISOR) + narrow;
                 reduction = std::min(reduction, depth - 1);
+            } else if (depth >= 3 && !quiet && !defending && i >= LATE_THREAT) {
+                // Most positions offer many pointless threats. When defending, however, every
+                // reply matters and none is reduced.
+                reduction = 1;
             }
             score = -negamax(b, -alpha - 1, -alpha, depth - 1 - reduction, ply + 1);
             if (score > alpha && reduction)

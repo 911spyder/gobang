@@ -20,6 +20,7 @@ Compare two builds (each opening is played twice, colours swapped):
 | `src/protocol` | Gomocup text protocol and time management |
 | `tools/match.py` | Match runner with Elo and SPRT; works with any Gomocup-protocol engine |
 | `tools/make_openings.py` | Generates balanced openings for matches, using a strong engine as the judge |
+| `tools/openings-*.txt` | 200 balanced openings each; `-b` is a second set, to confirm what the first one selected |
 | `tools/tuner.cpp` | Generates self-play games and fits the evaluation weights |
 
 Retune the weights (a lower held-out loss does not guarantee stronger play, so always confirm with a match):
