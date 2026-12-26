@@ -13,7 +13,15 @@ Compare two builds (each opening is played twice, colours swapped):
 |---|---|
 | `src/patterns` | Lookup tables: what a line becomes if a colour plays its centre |
 | `src/board` | Position with incrementally updated patterns and evaluation |
-| `src/search` | Alpha-beta search and evaluation |
+| `src/search` | Alpha-beta search |
+| `src/eval`, `src/weights_*.inc` | Static evaluation and its learned weights |
 | `src/threats` | Solver for forced wins by fours (VCF) and by fours and open threes (VCT) |
 | `src/protocol` | Gomocup text protocol and time management |
 | `tools/match.py` | Match runner with Elo and SPRT; works with any Gomocup-protocol engine |
+| `tools/make_openings.py` | Generates balanced openings for matches |
+| `tools/tuner.cpp` | Generates self-play games and fits the evaluation weights |
+
+Retune the weights (a lower held-out loss does not guarantee stronger play, so always confirm with a match):
+
+    build/tuner generate standard 15 100 9 4000 1 >> data/s15.txt
+    build/tuner fit standard 9 src/weights_standard.inc data/s15.txt

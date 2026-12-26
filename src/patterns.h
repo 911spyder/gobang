@@ -31,6 +31,10 @@ enum CellClass : uint8_t {
 
 // A line key holds the 5 cells on either side of a centre cell, 2 bits each:
 // 0 empty, 1 black, 2 white, 3 off the board. The centre itself is not included.
+constexpr int PATTERN_COUNT = P_FIVE + 1;
+// Ways to combine four line patterns, regardless of direction.
+constexpr int COMBO_COUNT = 495;
+
 constexpr int LINE_REACH = 5;
 constexpr int KEY_BITS = 4 * LINE_REACH;
 
@@ -43,7 +47,10 @@ struct PatternTables {
     std::vector<uint8_t> line;
     // Indexed by four packed 4-bit patterns.
     std::vector<uint8_t> cellClass;
-    std::vector<int16_t> cellValue;
+    std::vector<int16_t> cellValue;  // for move ordering
+    std::vector<uint16_t> combo;     // 0..COMBO_COUNT-1
+    // Contribution to the static score when this colour is to move, or waiting.
+    std::vector<int16_t> evalToMove, evalWaiting;
 
     static const PatternTables& get(Rule rule);
 

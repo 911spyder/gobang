@@ -59,7 +59,8 @@ void Board::account(Cell c, int sign) {
         CellClass k = cellClass(color, c);
         count_[color][k] += sign;
         if (k >= C_OPEN_THREE) threats_[color][c / 64] ^= uint64_t(1) << (c % 64);
-        value_[color] += sign * cellValue(color, c);
+        evalToMove_[color] += sign * tables_->evalToMove[packed_[color][c]];
+        evalWaiting_[color] += sign * tables_->evalWaiting[packed_[color][c]];
     }
 }
 

@@ -4,6 +4,8 @@
 #include <bit>
 #include <new>
 
+#include "eval.h"
+
 namespace {
 
 enum Bound : uint8_t { NONE, UPPER, LOWER, EXACT };
@@ -12,16 +14,6 @@ constexpr int MAX_MOVES = MAX_SIZE * MAX_SIZE;
 constexpr int ROOT_WIDTH = 60;
 constexpr int NODE_WIDTH = 30;
 constexpr uint64_t LEAF_VCF_NODES = 200;
-
-int evaluate(const Board& b) {
-    Color us = b.sideToMove(), them = ~us;
-    // Having the move is worth a share of one's own potential.
-    int score = b.value(us) * 5 / 4 - b.value(them) + 20;
-    if (b.count(us, C_FOUR_THREE)) score += 300;
-    else if (b.count(us, C_DOUBLE_THREE)) score += 100;
-    if (b.count(them, C_OPEN_FOUR)) score -= 150;
-    return std::clamp(score, -20000, 20000);
-}
 
 // Mate scores are stored relative to the node, not the root.
 int toTable(int s, int ply) { return s >= SCORE_MATE_BOUND ? s + ply : s <= -SCORE_MATE_BOUND ? s - ply : s; }

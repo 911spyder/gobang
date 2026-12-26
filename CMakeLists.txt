@@ -15,7 +15,7 @@ else()
   add_compile_options(-Wall -Wextra)
 endif()
 
-add_library(engine STATIC src/patterns.cpp src/board.cpp src/search.cpp src/threats.cpp)
+add_library(engine STATIC src/patterns.cpp src/board.cpp src/eval.cpp src/search.cpp src/threats.cpp)
 target_include_directories(engine PUBLIC src)
 
 # Gomocup requires the "pbrain-" prefix, and "64" in the name of x64 builds.
@@ -24,6 +24,10 @@ target_link_libraries(pbrain-gobang64 PRIVATE engine)
 if(MINGW)
   target_link_options(pbrain-gobang64 PRIVATE -static)
 endif()
+
+find_package(Threads REQUIRED)
+add_executable(tuner tools/tuner.cpp)
+target_link_libraries(tuner PRIVATE engine Threads::Threads)
 
 enable_testing()
 add_executable(engine_tests tests/engine_tests.cpp)

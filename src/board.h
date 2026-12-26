@@ -52,11 +52,13 @@ public:
         return CellClass(tables_->cellClass[packed_[color][c]]);
     }
     int cellValue(Color color, Cell c) const { return tables_->cellValue[packed_[color][c]]; }
+    int combo(Color color, Cell c) const { return tables_->combo[packed_[color][c]]; }
     bool nearStone(Cell c) const { return near_[c] != 0; }
 
     // Totals over all empty cells.
     int count(Color color, CellClass k) const { return count_[color][k]; }
-    int value(Color color) const { return value_[color]; }
+    int evalToMove(Color color) const { return evalToMove_[color]; }
+    int evalWaiting(Color color) const { return evalWaiting_[color]; }
 
     // All on-board cells, row by row.
     const std::vector<Cell>& cells() const { return cells_; }
@@ -99,7 +101,8 @@ private:
     const PatternTables* tables_;
     Color side_ = BLACK;
     uint64_t hash_ = 0;
-    int value_[2] = {};
+    int evalToMove_[2] = {};
+    int evalWaiting_[2] = {};
     int count_[2][C_COUNT] = {};
     uint64_t threats_[2][WORDS] = {};  // cells of class C_OPEN_THREE or stronger
     uint8_t state_[BOARD_CELLS];

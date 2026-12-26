@@ -57,7 +57,8 @@ static void checkAgainstReferee(const Board& b) {
 static void checkSame(const Board& a, const Board& b) {
     CHECK(a.hash() == b.hash());
     for (Color color : {BLACK, WHITE}) {
-        CHECK(a.value(color) == b.value(color));
+        CHECK(a.evalToMove(color) == b.evalToMove(color));
+        CHECK(a.evalWaiting(color) == b.evalWaiting(color));
         for (int k = 0; k < C_COUNT; ++k) CHECK(a.count(color, CellClass(k)) == b.count(color, CellClass(k)));
         for (Cell c : a.cells())
             if (a.empty(c)) {

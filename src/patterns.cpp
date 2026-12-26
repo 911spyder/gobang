@@ -1,5 +1,7 @@
 #include "patterns.h"
 
+#include "eval.h"
+
 #include <algorithm>
 #include <array>
 
@@ -64,13 +66,14 @@ private:
     std::vector<uint8_t> memo_;
 };
 
-// Hand-picked; to be tuned with tools/match.py.
+// Hand-picked; only orders moves.
 constexpr int VALUE[P_FIVE + 1] = {0, 1, 3, 10, 12, 40, 50, 160, 400};
 
 }  // namespace
 
 PatternTables::PatternTables(Rule rule)
-    : line(size_t(1) << KEY_BITS), cellClass(1 << 16), cellValue(1 << 16) {
+    : line(size_t(1) << KEY_BITS), cellClass(1 << 16), cellValue(1 << 16),
+      combo(1 << 16), evalToMove(1 << 16), evalWaiting(1 << 16) {
     LineClassifier classifier(rule);
     for (uint32_t key = 0; key < line.size(); ++key) {
         int code[2] = {POW3[CENTRE], POW3[CENTRE]};
@@ -83,6 +86,15 @@ PatternTables::PatternTables(Rule rule)
         }
         line[key] = uint8_t(classifier.classify(code[0]) | classifier.classify(code[1]) << 4);
     }
+
+    // Number the combinations by their patterns in ascending order.
+    std::vector<uint16_t> sortedIndex(1 << 16);
+    uint16_t next = 0;
+    for (int a = 0; a < PATTERN_COUNT; ++a)
+        for (int b = a; b < PATTERN_COUNT; ++b)
+            for (int c = b; c < PATTERN_COUNT; ++c)
+                for (int d = c; d < PATTERN_COUNT; ++d) sortedIndex[a | b << 4 | c << 8 | d << 12] = next++;
+    const EvalWeights& weights = evalWeights(rule);
 
     for (uint32_t packed = 0; packed < cellClass.size(); ++packed) {
         int count[16] = {}, value = 0;
@@ -98,6 +110,14 @@ PatternTables::PatternTables(Rule rule)
         else if (count[P_OPEN_THREE]) c = count[P_OPEN_THREE] >= 2 ? C_DOUBLE_THREE : C_OPEN_THREE;
         cellClass[packed] = c;
         cellValue[packed] = int16_t(value);
+
+        std::array<int, 4> p;
+        for (int d = 0; d < 4; ++d) p[d] = packed >> (4 * d) & 15;
+        std::sort(p.begin(), p.end());
+        if (p[3] >= PATTERN_COUNT) continue;
+        combo[packed] = sortedIndex[p[0] | p[1] << 4 | p[2] << 8 | p[3] << 12];
+        evalToMove[packed] = weights.cell[0][combo[packed]];
+        evalWaiting[packed] = weights.cell[1][combo[packed]];
     }
 }
 

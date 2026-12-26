@@ -52,7 +52,7 @@ def main():
     parser.add_argument("--plies", type=int, default=5)
     parser.add_argument("--nodes", type=int, default=100000, help="to judge the score")
     parser.add_argument("--playouts", type=int, nargs="+", default=[8000, 12000, 18000, 27000], help="nodes per move")
-    parser.add_argument("--window", type=int, default=40, help="largest score, for either side, still called balanced")
+    parser.add_argument("--window", type=int, default=320, help="largest score, for either side, still called balanced")
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("-j", "--jobs", type=int, default=max((os.cpu_count() or 2) // 2, 1))
     args = parser.parse_args()
