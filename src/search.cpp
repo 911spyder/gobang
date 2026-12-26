@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <cmath>
 #include <new>
 
 #include "eval.h"
@@ -12,7 +13,13 @@ enum Bound : uint8_t { NONE, UPPER, LOWER, EXACT };
 constexpr int INF = 32000;
 constexpr int MAX_MOVES = MAX_SIZE * MAX_SIZE;
 constexpr int ROOT_WIDTH = 60;
-constexpr int NODE_WIDTH = 30;
+constexpr int NODE_WIDTH = 12;
+// Pruning settings, found by matches. Scores are in units of EVAL_SCALE.
+constexpr double REDUCTION_DIVISOR = 2.0;
+constexpr int LATE_MOVE_BASE = 6;
+constexpr int LATE_MOVE_DEPTH = 8;
+constexpr int AHEAD_MARGIN = 800;  // per ply of remaining depth
+constexpr int AHEAD_DEPTH = 6;
 constexpr uint64_t LEAF_VCF_NODES = 200;
 
 // Mate scores are stored relative to the node, not the root.
@@ -143,9 +150,16 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
         return score;
     }
 
+    bool defending = b.count(them, C_OPEN_FOUR) > 0;
+    bool narrow = ply > 0 && beta - alpha == 1 && std::abs(beta) < SCORE_MATE_BOUND;
+    if (narrow && !defending && depth <= AHEAD_DEPTH && !b.count(them, C_FOUR_THREE)) {
+        // So far ahead that the opponent is not expected to catch up in time.
+        int eval = evaluate(b);
+        if (eval - AHEAD_MARGIN * depth >= beta) return eval;
+    }
+
     Move moves[MAX_MOVES];
     int n = generate(b, moves, ttMove, ply);
-    bool defending = b.count(them, C_OPEN_FOUR) > 0;
     int best = -INF, originalAlpha = alpha;
     Cell bestMove = NO_CELL;
 
@@ -155,6 +169,10 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
         Cell c = moves[i].cell;
         bool quiet = !defending && b.cellClass(us, c) < C_OPEN_THREE &&
                      b.cellClass(them, c) < C_OPEN_THREE;
+        // Late quiet moves near the leaves are not worth a look.
+        if (narrow && quiet && i > 0 && best > -SCORE_MATE_BOUND && depth <= LATE_MOVE_DEPTH &&
+            i >= LATE_MOVE_BASE + depth * depth / 2)
+            continue;
         b.play(c);
         int score;
         if (ply == 0 && refuted_[c]) {
@@ -163,7 +181,10 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
             score = -negamax(b, -beta, -alpha, depth - 1, ply + 1);
         } else {
             int reduction = 0;
-            if (depth >= 3 && quiet && i >= 4) reduction = 1 + (i >= 12) + (depth >= 7);
+            if (depth >= 2 && quiet && i >= 2) {
+                reduction = int(0.5 + std::log(depth) * std::log(i + 1) / REDUCTION_DIVISOR) + narrow;
+                reduction = std::min(reduction, depth - 1);
+            }
             score = -negamax(b, -alpha - 1, -alpha, depth - 1 - reduction, ply + 1);
             if (score > alpha && reduction)
                 score = -negamax(b, -alpha - 1, -alpha, depth - 1, ply + 1);
