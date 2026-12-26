@@ -1,3 +1,13 @@
+// The board, and everything about the position that is kept up to date move by move.
+//
+// A stone changes what at most 40 cells see (5 to each side in 4 directions). Playing or undoing
+// one therefore updates just those cells, and the search can read tactical facts ("can anyone
+// complete five?") and the static score at any node for free.
+//
+//   put()/undo() -> toggle(): for each of the 40 cells
+//       key_ (what the line looks like)
+//       -> refresh(): packed_ (its patterns)
+//       -> account(): count_, threats_, eval sums (totals over the board)
 #pragma once
 #include <algorithm>
 #include <bit>
@@ -15,9 +25,12 @@ constexpr Cell NO_CELL = -1;
 
 constexpr int MIN_SIZE = 5;
 constexpr int MAX_SIZE = 20;
+// Cells are indices into a 32 x 32 array with a border of PAD cells, so that looking 5 cells in
+// any direction never leaves the array, and a step in a direction is a plain addition.
 constexpr int STRIDE = 32;
 constexpr int PAD = LINE_REACH;
 constexpr int BOARD_CELLS = STRIDE * STRIDE;
+// Right, down, down-right, down-left.
 constexpr int DIRS[4] = {1, STRIDE, STRIDE + 1, STRIDE - 1};
 
 constexpr Cell toCell(int x, int y) { return Cell((y + PAD) * STRIDE + x + PAD); }
@@ -27,6 +40,7 @@ constexpr int cellY(Cell c) { return c / STRIDE - PAD; }
 // Position with incrementally maintained patterns, class counts and evaluation.
 class Board {
 public:
+    // An empty board of size x size, black to move.
     Board(int size, Rule rule);
 
     int size() const { return size_; }
@@ -34,7 +48,10 @@ public:
     int stones() const { return int(history_.size()); }
     bool full() const { return stones() == size_ * size_; }
     Color sideToMove() const { return side_; }
+    // For setting up positions; the search always alternates.
     void setSideToMove(Color c) { side_ = c; }
+    // Zobrist hash: identifies the position regardless of the order in which it was reached. Rule
+    // and board size are not included, so tables must be cleared when those change.
     uint64_t hash() const { return hash_ ^ (side_ == WHITE ? SIDE_KEY : 0); }
 
     bool onBoard(int x, int y) const { return x >= 0 && y >= 0 && x < size_ && y < size_; }
@@ -53,10 +70,13 @@ public:
     }
     int cellValue(Color color, Cell c) const { return tables_->cellValue[packed_[color][c]]; }
     int combo(Color color, Cell c) const { return tables_->combo[packed_[color][c]]; }
+    // Is there a stone within two cells, diagonals included?
     bool nearStone(Cell c) const { return near_[c] != 0; }
 
     // Totals over all empty cells.
+    // How many empty cells have this class for this colour.
     int count(Color color, CellClass k) const { return count_[color][k]; }
+    // Sums of the learned weights; which one applies depends on whose turn it is.
     int evalToMove(Color color) const { return evalToMove_[color]; }
     int evalWaiting(Color color) const { return evalWaiting_[color]; }
 
@@ -89,26 +109,37 @@ public:
     }
 
 private:
+    // Size of the threat bitsets.
     static constexpr int WORDS = BOARD_CELLS / 64;
+    // An arbitrary number mixed into the hash when white is to move.
     static constexpr uint64_t SIDE_KEY = 0x9d39247e33776d41ull;
 
+    // See board.cpp.
     void toggle(Cell c, Color color, int nearDelta);
     void account(Cell c, int sign);
     void refresh(Cell c, int dir);
 
     int size_;
     Rule rule_;
+    // Shared, never null.
     const PatternTables* tables_;
     Color side_ = BLACK;
+    // Hash of the stones only; hash() adds the side to move.
     uint64_t hash_ = 0;
     int evalToMove_[2] = {};
     int evalWaiting_[2] = {};
     int count_[2][C_COUNT] = {};
     uint64_t threats_[2][WORDS] = {};  // cells of class C_OPEN_THREE or stronger
+    // See state().
     uint8_t state_[BOARD_CELLS];
+    // Number of stones within two cells.
     uint8_t near_[BOARD_CELLS] = {};
+    // Per colour and cell: the patterns of the four directions, 4 bits each. Valid for empty cells
+    // only.
     uint16_t packed_[2][BOARD_CELLS] = {};
+    // Per cell and direction: the line key, see patterns.h. Kept valid for occupied cells too.
     uint32_t key_[BOARD_CELLS][4] = {};
+    // Stones in the order they were placed, for undo().
     std::vector<Cell> history_;
     std::vector<Cell> cells_;
 };

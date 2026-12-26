@@ -10,6 +10,7 @@
 
 namespace {
 
+// Size of the transposition table for the memory limit in bytes (0: no limit).
 size_t hashBytesFor(int64_t maxMemory) {
     constexpr int64_t MB = 1 << 20;
     if (maxMemory <= 0) return size_t(256 * MB);
@@ -19,12 +20,14 @@ size_t hashBytesFor(int64_t maxMemory) {
 
 }  // namespace
 
+// std::endl flushes; a reply left in the buffer would cost us the game.
 void Protocol::reply(const std::string& text) { out_ << text << std::endl; }
 
 void Protocol::run() {
     std::string line;
     while (std::getline(in_, line)) {
         received_ = Limits::Clock::now();
+        // Managers on Windows end lines with CR LF.
         while (!line.empty() && std::isspace(static_cast<unsigned char>(line.back()))) line.pop_back();
         if (!line.empty() && !handle(line)) break;
     }
@@ -170,6 +173,8 @@ Limits Protocol::makeLimits() const {
     limits.softMs = limits.hardMs = turn;
     if (matchMs_ > 0) {
         int64_t left = reserve(std::min(leftMs_, matchMs_));
+        // Plan as if about 12 moves were still to come. Games are short, and time saved early is
+        // often never used. The hard limit allows for one difficult move.
         limits.softMs = std::min(turn, left / 12);
         limits.hardMs = std::min(turn, left / 5);
     }

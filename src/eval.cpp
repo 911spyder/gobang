@@ -3,6 +3,7 @@
 #include <algorithm>
 
 namespace {
+// The generated files contain just the initialiser, in braces.
 constexpr EvalWeights FREESTYLE =
 #include "weights_freestyle.inc"
     ;
@@ -16,6 +17,7 @@ const EvalWeights& evalWeights(Rule rule) { return rule == Rule::Freestyle ? FRE
 int evaluate(const Board& b) {
     const EvalWeights& w = evalWeights(b.rule());
     Color us = b.sideToMove(), them = ~us;
+    // The sums over all cells are maintained by Board, so this is only a handful of additions.
     int score = w.bias + b.evalToMove(us) + b.evalWaiting(them);
     for (int i = 0; i < PRESENCE_COUNT; ++i) {
         if (b.count(us, PRESENCE[i])) score += w.presence[0][i];

@@ -1,7 +1,20 @@
+// Pattern tables: the engine's basic knowledge of lines.
+//
+// Everything the engine knows about a position comes from one question, asked for every empty
+// cell, both colours and all four directions: "what would this line become if I played here?" The
+// answer depends only on the 5 cells to either side, so all possible answers are computed once at
+// startup and looked up afterwards.
+//
+//   line key (20 bits)  --line-->  Pattern (one per direction)
+//   4 Patterns packed   --cellClass-->  CellClass  (tactics: is this a winning cell?)
+//                       --evalToMove/evalWaiting-->  learned score contribution
+//                       --cellValue-->  rough attractiveness, for move ordering
 #pragma once
 #include <cstdint>
 #include <vector>
 
+// Freestyle: five or more in a row wins. Standard: exactly five wins; six or more ("overline")
+// counts for nothing.
 enum class Rule { Freestyle, Standard };
 
 // What a line becomes, for one colour, if that colour plays the centre cell.
@@ -29,15 +42,20 @@ enum CellClass : uint8_t {
     C_COUNT,
 };
 
-// A line key holds the 5 cells on either side of a centre cell, 2 bits each:
-// 0 empty, 1 black, 2 white, 3 off the board. The centre itself is not included.
+// Number of different Pattern values.
 constexpr int PATTERN_COUNT = P_FIVE + 1;
 // Ways to combine four line patterns, regardless of direction.
 constexpr int COMBO_COUNT = 495;
 
+// A line key holds the 5 cells on either side of a centre cell, 2 bits each: 0 empty, 1 black, 2
+// white, 3 off the board. The centre itself is not included.
+// Four cells would be enough to see every five through the centre; the fifth is needed to tell
+// five from six under the standard rule.
 constexpr int LINE_REACH = 5;
 constexpr int KEY_BITS = 4 * LINE_REACH;
 
+// Position of a neighbour within the key. Offsets -5..-1 take slots 0..4 and offsets 1..5 take
+// slots 5..9.
 constexpr int keyShift(int offset) {
     return 2 * (offset < 0 ? offset + LINE_REACH : offset + LINE_REACH - 1);
 }
@@ -52,6 +70,7 @@ struct PatternTables {
     // Contribution to the static score when this colour is to move, or waiting.
     std::vector<int16_t> evalToMove, evalWaiting;
 
+    // The tables for a rule, built on first use and then shared by all boards.
     static const PatternTables& get(Rule rule);
 
 private:

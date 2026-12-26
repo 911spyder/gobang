@@ -1,3 +1,13 @@
+// The Gomocup protocol: line-based commands on standard input, replies on standard output.
+//
+//   START 15      -> OK            new game on a 15x15 board
+//   BEGIN         -> 7,7           we play first
+//   TURN 7,8      -> 8,8           the opponent played 7,8; our reply
+//   BOARD ... DONE -> 9,9          set up a position, given as x,y,who (1 own, 2 opponent)
+//   INFO key value                 time, memory and rule settings; never answered
+//   END                            quit
+//
+// Lines starting with MESSAGE are comments, shown in the manager's log.
 #pragma once
 #include <iosfwd>
 #include <memory>
@@ -16,7 +26,9 @@ private:
     void start(int size);
     void info(const std::string& args);
     void readBoard();
+    // The rule may arrive after START, so the board is rebuilt if necessary.
     void setRule(Rule rule);
+    // Searches, plays the move on our board and prints it.
     void think();
     Limits makeLimits() const;
     bool parseMove(const std::string& text, Cell& cell) const;
@@ -27,7 +39,9 @@ private:
     std::unique_ptr<Board> board_;
     Searcher searcher_;
     Rule rule_ = Rule::Freestyle;
+    // When the current command arrived. Our time runs from here.
     Limits::Clock::time_point received_;
+    // Settings from INFO, with the defaults of the protocol. matchMs_ = 0: no limit per game.
     int64_t turnMs_ = 30000;
     int64_t matchMs_ = 0;
     int64_t leftMs_ = INT32_MAX;

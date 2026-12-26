@@ -7,7 +7,8 @@ A five-in-a-row engine for [Gomocup](https://gomocup.org). Supports freestyle an
 
 Compare two builds (each opening is played twice, colours swapped):
 
-    tools/match.py build/pbrain-gobang64 /path/to/old/pbrain-gobang64 -n 500 --turn 100 --sprt 0 20
+    tools/match.py build/pbrain-gobang64 /path/to/old/pbrain-gobang64 -n 200 --turn 100 \
+        --openings tools/openings-freestyle15.txt --sprt 0 20
 
 | File | Purpose |
 |---|---|
@@ -18,7 +19,7 @@ Compare two builds (each opening is played twice, colours swapped):
 | `src/threats` | Solver for forced wins by fours (VCF) and by fours and open threes (VCT) |
 | `src/protocol` | Gomocup text protocol and time management |
 | `tools/match.py` | Match runner with Elo and SPRT; works with any Gomocup-protocol engine |
-| `tools/make_openings.py` | Generates balanced openings for matches |
+| `tools/make_openings.py` | Generates balanced openings for matches, using a strong engine as the judge |
 | `tools/tuner.cpp` | Generates self-play games and fits the evaluation weights |
 
 Retune the weights (a lower held-out loss does not guarantee stronger play, so always confirm with a match):

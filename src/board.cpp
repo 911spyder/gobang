@@ -6,6 +6,9 @@
 
 namespace {
 
+// One random number per colour and cell. The hash of a position is the XOR of the numbers of its
+// stones, so adding and removing a stone are the same cheap operation. The seed is fixed, which
+// keeps searches reproducible.
 const auto ZOBRIST = [] {
     std::array<std::array<uint64_t, BOARD_CELLS>, 2> keys{};
     uint64_t seed = 0x676f62616e67ull;
@@ -23,6 +26,7 @@ const auto ZOBRIST = [] {
 
 Board::Board(int size, Rule rule) : size_(size), rule_(rule), tables_(&PatternTables::get(rule)) {
     assert(size >= MIN_SIZE && size <= MAX_SIZE);
+    // Everything is "off the board" at first; then the playable area is opened up.
     std::fill(std::begin(state_), std::end(state_), uint8_t(3));
     for (int y = 0; y < size; ++y)
         for (int x = 0; x < size; ++x) {
@@ -30,6 +34,7 @@ Board::Board(int size, Rule rule) : size_(size), rule_(rule), tables_(&PatternTa
             state_[toCell(x, y)] = 0;
         }
     history_.reserve(cells_.size());
+    // Compute from scratch once what is later only updated.
     for (Cell c : cells_) {
         for (int d = 0; d < 4; ++d) {
             for (int k = 1; k <= LINE_REACH; ++k) {
@@ -44,6 +49,7 @@ Board::Board(int size, Rule rule) : size_(size), rule_(rule), tables_(&PatternTa
     }
 }
 
+// The bitset holds all cells from C_OPEN_THREE up, so the exact class is checked here.
 Cell Board::find(Color color, CellClass k) const {
     assert(k >= C_OPEN_THREE);
     for (int w = 0; w < WORDS; ++w)
@@ -54,6 +60,8 @@ Cell Board::find(Color color, CellClass k) const {
     return NO_CELL;
 }
 
+// Adds (sign = 1) or removes (sign = -1) a cell's contribution to all totals. The threat bit is
+// flipped, which works because calls for a cell always alternate between the two.
 void Board::account(Cell c, int sign) {
     for (Color color : {BLACK, WHITE}) {
         CellClass k = cellClass(color, c);
@@ -64,6 +72,8 @@ void Board::account(Cell c, int sign) {
     }
 }
 
+// Looks up the patterns of an empty cell again after its line changed. Often nothing changed that
+// matters, and then the totals need no update.
 void Board::refresh(Cell c, int dir) {
     uint8_t line = tables_->line[key_[c][dir]];
     int shift = 4 * dir;
@@ -85,6 +95,8 @@ void Board::toggle(Cell c, Color color, int nearDelta) {
         for (int k = -LINE_REACH; k <= LINE_REACH; ++k) {
             Cell q = Cell(c + k * DIRS[d]);
             if (k == 0 || state_[q] == 3) continue;
+            // Seen from q, the stone is at offset -k. An empty slot is 0, so XOR both adds and
+            // removes the stone.
             key_[q][d] ^= stone << keyShift(-k);
             if (state_[q] == 0) refresh(q, d);
         }
@@ -92,6 +104,7 @@ void Board::toggle(Cell c, Color color, int nearDelta) {
         for (int dx = -2; dx <= 2; ++dx) near_[c + dy * STRIDE + dx] += uint8_t(nearDelta);
 }
 
+// The cell itself leaves the totals first: only empty cells count.
 void Board::put(Cell c, Color color) {
     assert(state_[c] == 0);
     account(c, -1);

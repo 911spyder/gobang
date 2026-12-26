@@ -4,8 +4,11 @@
 
 namespace {
 
+// Longest sequence of fours that is followed.
 constexpr int MAX_FOURS = 40;
+// Greatest depth tried by the iterative deepening of vct().
 constexpr int MAX_VCT_DEPTH = 24;
+// Budget for each search for fours inside the search for general threats.
 constexpr uint64_t INNER_VCF_NODES = 200;
 
 struct Candidate {
@@ -28,6 +31,7 @@ void ThreatSolver::clear() {
     std::fill(threats_.begin(), threats_.end(), Entry{});
 }
 
+// The clock is read only at every 256th node.
 bool ThreatSolver::exhausted() {
     if (stopped_) return true;
     if (nodes_ >= nodeLimit_ || ((nodes_ & 255) == 0 && Clock::now() >= deadline_)) stopped_ = true;
@@ -41,6 +45,8 @@ ThreatSolver::Win ThreatSolver::vcf(Board& b, uint64_t maxNodes) {
     return fours(b, MAX_FOURS);
 }
 
+// Attacker to move. Since every reply is forced, this is a plain depth-first search over the
+// attacker's fours, and the first win found is returned even if a shorter one exists.
 ThreatSolver::Win ThreatSolver::fours(Board& b, int depth) {
     ++nodes_;
     Color us = b.sideToMove(), them = ~us;
@@ -63,6 +69,7 @@ ThreatSolver::Win ThreatSolver::fours(Board& b, int depth) {
         return {};
     }
     uint64_t hash = b.hash();
+    // Only failures are remembered; a success ends the search anyway.
     uint64_t& failed = noFours_[hash & (noFours_.size() - 1)];
     if (failed == hash) return {};
 
@@ -81,6 +88,7 @@ ThreatSolver::Win ThreatSolver::fours(Board& b, int depth) {
     truncated_ = false;
     for (int i = 0; i < n; ++i) {
         b.play(moves[i]);
+        // The opponent had no five of their own, so blocking is all they can do.
         b.play(b.find(us, C_FIVE));  // the only reply
         Win win = fours(b, depth - 1);
         b.undo();
@@ -91,11 +99,14 @@ ThreatSolver::Win ThreatSolver::fours(Board& b, int depth) {
         }
         if (stopped_) break;
     }
+    // A failure is a fact only if no line below was cut short by the depth or node limit.
     if (!truncated_) failed = hash;
     truncated_ |= outer;
     return {};
 }
 
+// Deepens step by step, so short wins are found before long ones and the results stored on the way
+// make the next step faster.
 ThreatSolver::Win ThreatSolver::vct(Board& b, uint64_t maxNodes, Clock::time_point deadline) {
     nodeLimit_ = nodes_ + maxNodes;
     deadline_ = deadline;
@@ -111,6 +122,7 @@ ThreatSolver::Win ThreatSolver::vct(Board& b, uint64_t maxNodes, Clock::time_poi
 }
 
 // Attacker to move.
+// One winning move is enough here.
 ThreatSolver::Win ThreatSolver::attack(Board& b, int depth) {
     if (exhausted()) return {};
     Color us = b.sideToMove(), them = ~us;
@@ -171,6 +183,8 @@ ThreatSolver::Win ThreatSolver::attack(Board& b, int depth) {
 }
 
 // Defender to move. Returns the length of the attacker's win, 0 if there is none.
+// Every reply must lose here. Correctness rests on forEachDefence() leaving out only replies that
+// lose at once to the open four being threatened.
 int ThreatSolver::defend(Board& b, int depth) {
     ++nodes_;
     Color us = b.sideToMove(), them = ~us;
@@ -182,6 +196,7 @@ int ThreatSolver::defend(Board& b, int depth) {
         b.undo();
         return win ? win.plies + 1 : 0;
     }
+    // The attack is over: the defender wins first, or the last move threatened nothing.
     if (b.count(us, C_OPEN_FOUR) || !b.count(them, C_OPEN_FOUR)) return 0;
 
     std::vector<Candidate> moves;
@@ -195,6 +210,7 @@ int ThreatSolver::defend(Board& b, int depth) {
         Win win = attack(b, depth);
         b.undo();
         if (!win) return 0;
+        // The defender picks the longest resistance.
         longest = std::max(longest, win.plies + 1);
     }
     return longest;

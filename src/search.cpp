@@ -9,25 +9,38 @@
 
 namespace {
 
+// What a stored score says about the true one. UPPER: at most this, no move reached alpha. LOWER:
+// at least this, the search stopped at a move that was good enough.
 enum Bound : uint8_t { NONE, UPPER, LOWER, EXACT };
+// Larger than any score, but still fits an int16_t.
 constexpr int INF = 32000;
 constexpr int MAX_MOVES = MAX_SIZE * MAX_SIZE;
+// How many candidates are considered. Narrower inner nodes make the search deeper; 12 beat 8, 18,
+// 30 and 50 in matches. The price is that a loss is never fully proven: the saving move may be one
+// that was not considered.
 constexpr int ROOT_WIDTH = 60;
 constexpr int NODE_WIDTH = 12;
 // Pruning settings, found by matches. Scores are in units of EVAL_SCALE.
+// Larger: late moves are searched more deeply.
 constexpr double REDUCTION_DIVISOR = 2.0;
+// Up to LATE_MOVE_DEPTH, quiet moves after the first BASE + depth^2 / 2 are skipped.
 constexpr int LATE_MOVE_BASE = 6;
 constexpr int LATE_MOVE_DEPTH = 8;
+// Up to AHEAD_DEPTH, a lead of MARGIN * depth over beta ends the search of a node.
 constexpr int AHEAD_MARGIN = 800;  // per ply of remaining depth
 constexpr int AHEAD_DEPTH = 6;
+// Budget for finding a win by fours at the end of a line.
 constexpr uint64_t LEAF_VCF_NODES = 200;
 
 // Mate scores are stored relative to the node, not the root.
+// A win "in 9 moves from the root" is stored as "in n moves from here", because the same position
+// can be reached at different distances from the root.
 int toTable(int s, int ply) { return s >= SCORE_MATE_BOUND ? s + ply : s <= -SCORE_MATE_BOUND ? s - ply : s; }
 int fromTable(int s, int ply) { return s >= SCORE_MATE_BOUND ? s - ply : s <= -SCORE_MATE_BOUND ? s + ply : s; }
 
 }  // namespace
 
+// The table itself is allocated at the start of the next search.
 void Searcher::setHashBytes(size_t bytes) {
     if (bytes == hashBytes_) return;
     hashBytes_ = bytes;
@@ -44,6 +57,7 @@ bool Searcher::outOfBudget() {
     if (stopped_) return true;
     if (limits_.maxNodes && nodes_ >= limits_.maxNodes) return stopped_ = true;
     if (nodes_ < nextClockCheck_) return false;
+    // Reading the clock at every node would be slow. 256 nodes take about 0.1 ms.
     nextClockCheck_ = nodes_ + 256;
     if (Limits::Clock::now() - limits_.start >= std::chrono::milliseconds(limits_.hardMs))
         stopped_ = true;
@@ -56,6 +70,9 @@ int Searcher::generate(const Board& b, Move* moves, Cell ttMove, int ply) const 
     Color us = b.sideToMove(), them = ~us;
     int n = 0;
     auto add = [&](Cell c) {
+        // Good for us, or good for the opponent and therefore worth taking away. Tactical classes
+        // dominate, then come cells that did well elsewhere in the tree. The best move of an
+        // earlier search always goes first, and at the root moves already proven to lose go last.
         int order = 2 * b.cellValue(us, c) + b.cellValue(them, c);
         order += 200 * b.cellClass(us, c) + 100 * b.cellClass(them, c);
         order += history_[us][c] / 64;
@@ -67,10 +84,13 @@ int Searcher::generate(const Board& b, Move* moves, Cell ttMove, int ply) const 
     };
 
     if (b.count(them, C_OPEN_FOUR)) {
+        // All other moves lose to an open four.
         b.forEachDefence(add);
     } else {
         for (Cell c : b.cells())
+            // Moves far from all stones are hardly ever good.
             if (b.empty(c) && (b.nearStone(c) || c == ttMove)) add(c);
+        // Only if every cell near a stone is taken.
         if (n == 0)
             for (Cell c : b.cells())
                 if (b.empty(c)) add(c);
@@ -79,17 +99,21 @@ int Searcher::generate(const Board& b, Move* moves, Cell ttMove, int ply) const 
     // The root keeps all moves, see negamax().
     int width = ply == 0 ? n : std::min(n, NODE_WIDTH);
     std::partial_sort(moves, moves + width, moves + n, [](const Move& a, const Move& c) {
+        // The cell number breaks ties, so that results do not depend on the sort algorithm.
         return a.order != c.order ? a.order > c.order : a.cell < c.cell;
     });
     return width;
 }
 
+// The order of the steps matters: first what is certain and cheap (fives and open fours), then
+// what is already known (the table), then guesses (pruning), and only then the moves.
 int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
     ++nodes_;
     if (outOfBudget()) return 0;
     if (b.full()) return 0;
 
     Color us = b.sideToMove(), them = ~us;
+    // Step 1: tactics that can be read off the board. A cell that completes five wins now.
     if (b.count(us, C_FIVE)) {
         if (ply == 0) rootMove_ = b.find(us, C_FIVE);
         return SCORE_MATE - ply - 1;
@@ -107,8 +131,11 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
     }
     if (b.count(us, C_OPEN_FOUR)) {
         if (ply == 0) rootMove_ = b.find(us, C_OPEN_FOUR);
+        // Nobody can complete five, so we make a four with two completing cells, and the opponent
+        // can block only one: we win with our second move from here.
         return SCORE_MATE - ply - 3;
     }
+    // Step 2: the end of the line. Return the static score unless something is going on.
     if (depth <= 0) {
         depth = 0;
         // Look for a win by fours only where there is a four to play and the
@@ -127,6 +154,9 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
         if (alpha >= beta) return beta;
     }
 
+    // Step 3: the transposition table. A stored result can be used if it was searched deeply
+    // enough and its bound settles this window. Otherwise its move is still the best first guess.
+    // The root never returns early, since it has to produce a move.
     uint64_t hash = b.hash();
     Entry& entry = table_[hash & (entryCount_ - 1)];
     Cell ttMove = NO_CELL;
@@ -140,6 +170,7 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
         }
     }
 
+    // End of the line with a four available: try to win by fours, else use the static score.
     if (depth == 0) {
         uint64_t before = solver_.nodes();
         ThreatSolver::Win win = solver_.vcf(b, LEAF_VCF_NODES);
@@ -151,6 +182,9 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
     }
 
     bool defending = b.count(them, C_OPEN_FOUR) > 0;
+    // Step 4: pruning. "Narrow" nodes only have to show whether a move is better than the best one
+    // known, not by how much. Nearly all nodes are of this kind, and mistakes there are less
+    // costly, so risky shortcuts are limited to them.
     bool narrow = ply > 0 && beta - alpha == 1 && std::abs(beta) < SCORE_MATE_BOUND;
     if (narrow && !defending && depth <= AHEAD_DEPTH && !b.count(them, C_FOUR_THREE)) {
         // So far ahead that the opponent is not expected to catch up in time.
@@ -159,6 +193,7 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
     }
 
     Move moves[MAX_MOVES];
+    // Step 5: search the moves.
     int n = generate(b, moves, ttMove, ply);
     int best = -INF, originalAlpha = alpha;
     Cell bestMove = NO_CELL;
@@ -167,9 +202,11 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
         // At the root, look past the most promising moves only if all of those lose.
         if (ply == 0 && i >= ROOT_WIDTH && best > -SCORE_MATE_BOUND) break;
         Cell c = moves[i].cell;
+        // Neither makes nor prevents an immediate threat.
         bool quiet = !defending && b.cellClass(us, c) < C_OPEN_THREE &&
                      b.cellClass(them, c) < C_OPEN_THREE;
-        // Late quiet moves near the leaves are not worth a look.
+        // Late quiet moves near the leaves are not worth a look. They are only skipped once
+        // some move is known not to lose.
         if (narrow && quiet && i > 0 && best > -SCORE_MATE_BOUND && depth <= LATE_MOVE_DEPTH &&
             i >= LATE_MOVE_BASE + depth * depth / 2)
             continue;
@@ -180,6 +217,10 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
         } else if (i == 0) {
             score = -negamax(b, -beta, -alpha, depth - 1, ply + 1);
         } else {
+            // Principal variation search: with good ordering the first move is usually best. The
+            // others only need to be shown to be no better, using an empty window and, for late
+            // quiet moves, less depth. Any that turn out better are searched again, first at full
+            // depth and then with the full window.
             int reduction = 0;
             if (depth >= 2 && quiet && i >= 2) {
                 reduction = int(0.5 + std::log(depth) * std::log(i + 1) / REDUCTION_DIVISOR) + narrow;
@@ -192,6 +233,7 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
                 score = -negamax(b, -beta, -alpha, depth - 1, ply + 1);
         }
         b.undo();
+        // The score of an interrupted search is worthless: leave without storing anything.
         if (stopped_) return 0;
 
         if (score > best) {
@@ -204,21 +246,30 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
         }
         alpha = std::max(alpha, score);
         if (alpha >= beta) {
+            // Good enough: the opponent would avoid this position, so the other moves do not
+            // matter. Remember the move, as it is likely to refute sibling positions too.
             if (killers_[ply][0] != c) {
                 killers_[ply][1] = killers_[ply][0];
                 killers_[ply][0] = c;
             }
+            // Results of deep searches count for more. The second term pulls the value back
+            // towards zero, so it stays bounded and old experience fades.
             int bonus = std::min(depth * depth, 400) * 16;
             history_[us][c] += bonus - history_[us][c] * (bonus / 16) / 1024;
             break;
         }
     }
 
+    // Step 6: remember the result.
     Bound bound = best >= beta ? LOWER : best > originalAlpha ? EXACT : UPPER;
     entry = {hash, int16_t(toTable(best, ply)), bestMove, int8_t(depth), bound, 0};
     return best;
 }
 
+// Overview:
+//   1. Look for a forced win by threats; if there is one, play it.
+//   2. Search 1, 2, 3, ... plies deep until the time is up.
+//   3. Check each new favourite: if it lets the opponent force a win, exclude it and repeat.
 SearchResult Searcher::search(const Board& position, const Limits& limits) {
     limits_ = limits;
     nodes_ = nextClockCheck_ = 0;
@@ -226,6 +277,7 @@ SearchResult Searcher::search(const Board& position, const Limits& limits) {
     SearchResult result;
     if (position.full()) return result;
     if (position.stones() == 0) {
+        // First move of the game: the centre.
         result.move = toCell(position.size() / 2, position.size() / 2);
         return result;
     }
@@ -238,6 +290,7 @@ SearchResult Searcher::search(const Board& position, const Limits& limits) {
     }
     std::fill_n(refuted_, BOARD_CELLS, 0);
     std::fill_n(&killers_[0][0], 2 * (MAX_PLY + 1), NO_CELL);
+    // Experience from the previous move of the game still helps, but should not dominate.
     for (auto& color : history_)
         for (int& h : color) h /= 4;
 
@@ -257,6 +310,8 @@ SearchResult Searcher::search(const Board& position, const Limits& limits) {
         return std::chrono::duration_cast<std::chrono::milliseconds>(Limits::Clock::now() - limits.start)
             .count();
     };
+    // Runs the threat solver with 1/16 of the time or nodes. It proves wins, never the absence of
+    // one, so running out of budget is harmless.
     auto solveThreats = [&](Board& p) {
         uint64_t budget = limits.maxNodes ? limits.maxNodes / 16 : limits.maxDepth < 64 ? 200000 : UINT64_MAX;
         uint64_t before = solver_.nodes();
@@ -266,6 +321,7 @@ SearchResult Searcher::search(const Board& position, const Limits& limits) {
         nodes_ += solver_.nodes() - before;
         return win;
     };
+    // Moves already checked against forced wins of the opponent.
     bool verified[BOARD_CELLS] = {};
     if (!forced) {
         // Look for a forced win before spending the time on a general search.
@@ -278,6 +334,7 @@ SearchResult Searcher::search(const Board& position, const Limits& limits) {
             return result;
         }
     }
+    // int8_t depths in the table limit this to 127.
     int maxDepth = forced ? 1 : std::clamp(limits.maxDepth, 1, 100);
     for (int depth = 1; depth <= maxDepth; ++depth) {
         rootMove_ = NO_CELL;
@@ -304,7 +361,9 @@ SearchResult Searcher::search(const Board& position, const Limits& limits) {
         // Keep searching when losing: distant moves are not considered, so there may
         // be a defence, and a deeper search finds the most stubborn one.
         if (score >= SCORE_MATE_BOUND || score <= -SCORE_MATE + depth) break;
+        // Each iteration takes longer than all before it, so another would hardly finish.
         if (elapsed() * 2 >= limits.softMs) break;
+        // The search has reached the end of the game.
         if (b.stones() + depth >= b.size() * b.size()) break;
     }
     result.nodes = nodes_;

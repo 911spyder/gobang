@@ -1,3 +1,13 @@
+// The search: decides which move to play.
+//
+// It is an iterative deepening alpha-beta search (principal variation search in negamax form): it
+// looks 1 move ahead, then 2, and so on until time runs out. Every iteration makes the next one
+// faster, because the best moves found so far are tried first. Around it, the ThreatSolver looks
+// for wins that can be forced by threats alone, which go much deeper than a general search can.
+//
+// Scores are always from the point of view of the side to move. Beyond +-SCORE_MATE_BOUND they
+// mean a win or loss that the search has seen; otherwise they are in units of the static
+// evaluation (eval.h).
 #pragma once
 #include <chrono>
 #include <cstdint>
@@ -9,8 +19,10 @@
 
 constexpr int SCORE_MATE = 30000;
 constexpr int SCORE_MATE_BOUND = 29000;  // beyond this: a win or loss found by search
+// Hard limit on the length of a line, to bound the recursion.
 constexpr int MAX_PLY = 256;
 
+// How long to think. With maxNodes or maxDepth alone, results are reproducible.
 struct Limits {
     using Clock = std::chrono::steady_clock;
     Clock::time_point start = Clock::now();
@@ -36,15 +48,20 @@ public:
     SearchResult search(const Board& position, const Limits& limits);
 
 private:
+    // Transposition table entry: what is known about a position that was already searched.
+    // Different move orders often lead to the same position, and earlier iterations leave their
+    // best move here. New results simply replace old ones in the same slot.
     struct Entry {
         uint64_t key;
         int16_t score;
         Cell move;
         int8_t depth;
+        // Whether the score is exact, or only a lower or upper limit; see enum Bound.
         uint8_t bound;
         uint16_t unused;
     };
     static_assert(sizeof(Entry) == 16);
+    // A candidate, with its priority: higher is tried earlier.
     struct Move {
         Cell cell;
         int order;
@@ -53,21 +70,30 @@ private:
         void operator()(void* p) const { std::free(p); }
     };
 
+    // Searches `depth` plies below the current position, which is `ply` moves away from the root.
+    // Returns the score if it lies between alpha and beta, and otherwise a limit on that side.
     int negamax(Board& b, int alpha, int beta, int depth, int ply);
+    // Fills `moves` with the candidates, best first.
     int generate(const Board& b, Move* moves, Cell ttMove, int ply) const;
+    // Has the time or node limit been reached? Checks the clock only now and then.
     bool outOfBudget();
 
     size_t hashBytes_ = size_t(64) << 20;
     size_t entryCount_ = 0;
     std::unique_ptr<Entry[], Free> table_;
+    // How often a move at this cell refuted something, by colour. Improves move ordering.
     int history_[2][BOARD_CELLS] = {};
+    // The last two moves that refuted something at this distance from the root.
     Cell killers_[MAX_PLY + 1][2] = {};
     Limits limits_;
+    // Positions visited, those of the solver included.
     uint64_t nodes_ = 0;
     uint64_t nextClockCheck_ = 0;
     ThreatSolver solver_;
+    // Set when the budget is used up. From then on all scores are meaningless and discarded.
     bool stopped_ = false;
     int refuted_[BOARD_CELLS] = {};  // scores of root moves proven to lose, else 0
+    // Best move and score of the current iteration, usable even when it is interrupted.
     Cell rootMove_ = NO_CELL;
     int rootScore_ = 0;
 };
