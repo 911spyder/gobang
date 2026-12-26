@@ -1,0 +1,111 @@
+#include "patterns.h"
+
+#include <algorithm>
+#include <array>
+
+namespace {
+
+constexpr int CELLS = 2 * LINE_REACH + 1;
+constexpr int CENTRE = LINE_REACH;
+constexpr uint8_t UNKNOWN = 0xff;
+
+constexpr std::array<int, CELLS + 1> POW3 = [] {
+    std::array<int, CELLS + 1> p{};
+    p[0] = 1;
+    for (int i = 1; i <= CELLS; ++i) p[i] = p[i - 1] * 3;
+    return p;
+}();
+
+// Classifies 11-cell lines seen from one colour: 0 empty, 1 own, 2 blocked.
+class LineClassifier {
+public:
+    explicit LineClassifier(Rule rule) : exact_(rule == Rule::Standard), memo_(POW3[CELLS], UNKNOWN) {}
+
+    // The centre must be an own stone.
+    uint8_t classify(int code) {
+        if (memo_[code] != UNKNOWN) return memo_[code];
+        return memo_[code] = compute(code);
+    }
+
+private:
+    static int cell(int code, int i) { return code / POW3[i] % 3; }
+
+    bool isFive(int code) const {
+        int lo = CENTRE, hi = CENTRE;
+        while (lo > 0 && cell(code, lo - 1) == 1) --lo;
+        while (hi < CELLS - 1 && cell(code, hi + 1) == 1) ++hi;
+        int run = hi - lo + 1;
+        return exact_ ? run == 5 : run >= 5;
+    }
+
+    uint8_t compute(int code) {
+        if (isFive(code)) return P_FIVE;
+        int fives = 0;
+        uint8_t best = P_NONE;
+        for (int i = 0; i < CELLS; ++i) {
+            if (cell(code, i) != 0) continue;
+            uint8_t next = classify(code + POW3[i]);
+            if (next == P_FIVE) ++fives;
+            best = std::max(best, next);
+        }
+        if (fives) return fives >= 2 ? P_OPEN_FOUR : P_FOUR;
+        switch (best) {
+            case P_OPEN_FOUR: return P_OPEN_THREE;
+            case P_FOUR: return P_THREE;
+            case P_OPEN_THREE: return P_OPEN_TWO;
+            case P_THREE: return P_TWO;
+            case P_OPEN_TWO:
+            case P_TWO: return P_ONE;
+            default: return P_NONE;
+        }
+    }
+
+    bool exact_;
+    std::vector<uint8_t> memo_;
+};
+
+// Hand-picked; to be tuned with tools/match.py.
+constexpr int VALUE[P_FIVE + 1] = {0, 1, 3, 10, 12, 40, 50, 160, 400};
+
+}  // namespace
+
+PatternTables::PatternTables(Rule rule)
+    : line(size_t(1) << KEY_BITS), cellClass(1 << 16), cellValue(1 << 16) {
+    LineClassifier classifier(rule);
+    for (uint32_t key = 0; key < line.size(); ++key) {
+        int code[2] = {POW3[CENTRE], POW3[CENTRE]};
+        for (int i = 0; i < 2 * LINE_REACH; ++i) {
+            int state = key >> (2 * i) & 3;
+            if (!state) continue;
+            int place = POW3[i < LINE_REACH ? i : i + 1];
+            code[0] += place * (state == 1 ? 1 : 2);
+            code[1] += place * (state == 2 ? 1 : 2);
+        }
+        line[key] = uint8_t(classifier.classify(code[0]) | classifier.classify(code[1]) << 4);
+    }
+
+    for (uint32_t packed = 0; packed < cellClass.size(); ++packed) {
+        int count[16] = {}, value = 0;
+        for (int d = 0; d < 4; ++d) {
+            int p = packed >> (4 * d) & 15;
+            ++count[p];
+            if (p <= P_FIVE) value += VALUE[p];
+        }
+        uint8_t c = C_NONE;
+        if (count[P_FIVE]) c = C_FIVE;
+        else if (count[P_OPEN_FOUR] || count[P_FOUR] >= 2) c = C_OPEN_FOUR;
+        else if (count[P_FOUR]) c = count[P_OPEN_THREE] ? C_FOUR_THREE : C_FOUR;
+        else if (count[P_OPEN_THREE]) c = count[P_OPEN_THREE] >= 2 ? C_DOUBLE_THREE : C_OPEN_THREE;
+        cellClass[packed] = c;
+        cellValue[packed] = int16_t(value);
+    }
+}
+
+const PatternTables& PatternTables::get(Rule rule) {
+    if (rule == Rule::Freestyle) {
+        static const PatternTables freestyle(Rule::Freestyle);
+        return freestyle;
+    }
+    static const PatternTables standard(Rule::Standard);
+    return standard;
+}

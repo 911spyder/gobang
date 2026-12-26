@@ -1,0 +1,100 @@
+#include "board.h"
+
+#include <algorithm>
+#include <array>
+#include <cassert>
+
+namespace {
+
+const auto ZOBRIST = [] {
+    std::array<std::array<uint64_t, BOARD_CELLS>, 2> keys{};
+    uint64_t seed = 0x676f62616e67ull;
+    for (auto& color : keys)
+        for (auto& k : color) {  // splitmix64
+            uint64_t z = seed += 0x9e3779b97f4a7c15ull;
+            z = (z ^ z >> 30) * 0xbf58476d1ce4e5b9ull;
+            z = (z ^ z >> 27) * 0x94d049bb133111ebull;
+            k = z ^ z >> 31;
+        }
+    return keys;
+}();
+
+}  // namespace
+
+Board::Board(int size, Rule rule) : size_(size), rule_(rule), tables_(&PatternTables::get(rule)) {
+    assert(size >= MIN_SIZE && size <= MAX_SIZE);
+    std::fill(std::begin(state_), std::end(state_), uint8_t(3));
+    for (int y = 0; y < size; ++y)
+        for (int x = 0; x < size; ++x) {
+            cells_.push_back(toCell(x, y));
+            state_[toCell(x, y)] = 0;
+        }
+    history_.reserve(cells_.size());
+    for (Cell c : cells_) {
+        for (int d = 0; d < 4; ++d) {
+            for (int k = 1; k <= LINE_REACH; ++k) {
+                key_[c][d] |= uint32_t(state_[c + k * DIRS[d]]) << keyShift(k);
+                key_[c][d] |= uint32_t(state_[c - k * DIRS[d]]) << keyShift(-k);
+            }
+            uint8_t line = tables_->line[key_[c][d]];
+            packed_[BLACK][c] |= uint16_t((line & 15) << (4 * d));
+            packed_[WHITE][c] |= uint16_t((line >> 4) << (4 * d));
+        }
+        account(c, 1);
+    }
+}
+
+void Board::account(Cell c, int sign) {
+    for (Color color : {BLACK, WHITE}) {
+        count_[color][cellClass(color, c)] += sign;
+        value_[color] += sign * cellValue(color, c);
+    }
+}
+
+void Board::refresh(Cell c, int dir) {
+    uint8_t line = tables_->line[key_[c][dir]];
+    int shift = 4 * dir;
+    uint16_t mask = uint16_t(~(15 << shift));
+    uint16_t black = uint16_t((packed_[BLACK][c] & mask) | (line & 15) << shift);
+    uint16_t white = uint16_t((packed_[WHITE][c] & mask) | (line >> 4) << shift);
+    if (black == packed_[BLACK][c] && white == packed_[WHITE][c]) return;
+    account(c, -1);
+    packed_[BLACK][c] = black;
+    packed_[WHITE][c] = white;
+    account(c, 1);
+}
+
+// Adds or removes a stone's bits in the keys of all cells that see it.
+void Board::toggle(Cell c, Color color, int nearDelta) {
+    uint32_t stone = color + 1;
+    hash_ ^= ZOBRIST[color][c];
+    for (int d = 0; d < 4; ++d)
+        for (int k = -LINE_REACH; k <= LINE_REACH; ++k) {
+            Cell q = Cell(c + k * DIRS[d]);
+            if (k == 0 || state_[q] == 3) continue;
+            key_[q][d] ^= stone << keyShift(-k);
+            if (state_[q] == 0) refresh(q, d);
+        }
+    for (int dy = -2; dy <= 2; ++dy)
+        for (int dx = -2; dx <= 2; ++dx) near_[c + dy * STRIDE + dx] += uint8_t(nearDelta);
+}
+
+void Board::put(Cell c, Color color) {
+    assert(state_[c] == 0);
+    account(c, -1);
+    state_[c] = uint8_t(color + 1);
+    toggle(c, color, 1);
+    history_.push_back(c);
+    side_ = ~color;
+}
+
+void Board::undo() {
+    Cell c = history_.back();
+    Color color = Color(state_[c] - 1);
+    history_.pop_back();
+    toggle(c, color, -1);
+    state_[c] = 0;
+    // Undo is last-in first-out, so packed_[c] is still what it was before put().
+    account(c, 1);
+    side_ = color;
+}

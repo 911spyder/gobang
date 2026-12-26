@@ -1,0 +1,164 @@
+#include <cstdio>
+#include <random>
+
+#include "search.h"
+
+static int failures = 0;
+#define CHECK(cond) \
+    do { if (!(cond)) { ++failures; std::printf("%s:%d: failed: %s\n", __FILE__, __LINE__, #cond); } } while (0)
+
+// Straightforward referee, independent of the pattern tables.
+static bool makesFive(const Board& b, Cell c, Color color, Cell extra = NO_CELL) {
+    auto own = [&](int cell) { return cell == extra || b.state(Cell(cell)) == color + 1; };
+    for (int d : DIRS) {
+        int run = 1;
+        for (int p = c + d; own(p); p += d) ++run;
+        for (int p = c - d; own(p); p -= d) ++run;
+        if (b.rule() == Rule::Standard ? run == 5 : run >= 5) return true;
+    }
+    return false;
+}
+
+static void checkAgainstReferee(const Board& b) {
+    int fives[2] = {}, openFours[2] = {};
+    for (Cell c : b.cells()) {
+        if (!b.empty(c)) continue;
+        for (Color color : {BLACK, WHITE}) {
+            bool five = makesFive(b, c, color);
+            CHECK(five == (b.cellClass(color, c) == C_FIVE));
+            if (five) { ++fives[color]; continue; }
+            // Fives gained by playing c: count cells on its lines that complete one through c.
+            int completions = 0;
+            for (int d : DIRS)
+                for (int k = -4; k <= 4; ++k) {
+                    Cell e = Cell(c + k * d);
+                    if (k == 0 || !b.empty(e)) continue;
+                    int lo = 0, hi = 0;
+                    auto own = [&](int p) { return p == c || p == e || b.state(Cell(p)) == color + 1; };
+                    while (own(c + (hi + 1) * d)) ++hi;
+                    while (own(c + (lo - 1) * d)) --lo;
+                    bool through = k >= lo && k <= hi;
+                    int run = hi - lo + 1;
+                    completions += through && (b.rule() == Rule::Standard ? run == 5 : run >= 5);
+                }
+            CellClass k = b.cellClass(color, c);
+            CHECK((completions >= 2) == (k == C_OPEN_FOUR));
+            CHECK((completions == 1) == (k == C_FOUR || k == C_FOUR_THREE));
+            openFours[color] += completions >= 2;
+        }
+    }
+    for (Color color : {BLACK, WHITE}) {
+        CHECK(fives[color] == b.count(color, C_FIVE));
+        CHECK(openFours[color] == b.count(color, C_OPEN_FOUR));
+    }
+}
+
+static void checkSame(const Board& a, const Board& b) {
+    CHECK(a.hash() == b.hash());
+    for (Color color : {BLACK, WHITE}) {
+        CHECK(a.value(color) == b.value(color));
+        for (int k = 0; k < C_COUNT; ++k) CHECK(a.count(color, CellClass(k)) == b.count(color, CellClass(k)));
+        for (Cell c : a.cells())
+            if (a.empty(c)) {
+                CHECK(a.cellClass(color, c) == b.cellClass(color, c));
+                CHECK(a.cellValue(color, c) == b.cellValue(color, c));
+                CHECK(a.nearStone(c) == b.nearStone(c));
+            }
+    }
+}
+
+static void testIncremental(int size, Rule rule) {
+    std::mt19937 rng(size);
+    for (int game = 0; game < 20; ++game) {
+        Board b(size, rule);
+        for (int step = 0; step < 150; ++step) {
+            if (b.stones() && rng() % 4 == 0) { b.undo(); continue; }
+            Cell c = b.cells()[rng() % b.cells().size()];
+            if (b.empty(c)) b.play(c);
+        }
+        checkAgainstReferee(b);
+        // Same stones in another order must give the same state.
+        Board fresh(size, rule);
+        for (Cell c : b.cells())
+            if (!b.empty(c)) fresh.put(c, Color(b.state(c) - 1));
+        fresh.setSideToMove(b.sideToMove());
+        checkSame(b, fresh);
+        while (b.stones()) b.undo();
+        checkSame(b, Board(size, rule));
+    }
+}
+
+// Rows of X (black) and O (white), placed at (0,0) of a 15x15 board.
+static Board parse(std::initializer_list<const char*> rows, Color side, Rule rule = Rule::Freestyle) {
+    Board b(15, rule);
+    int y = 0;
+    for (const char* row : rows) {
+        for (int x = 0; row[x]; ++x)
+            if (row[x] != '.') b.put(toCell(x, y), row[x] == 'X' ? BLACK : WHITE);
+        ++y;
+    }
+    b.setSideToMove(side);
+    return b;
+}
+
+static SearchResult solve(const Board& b, int depth) {
+    Limits limits;
+    limits.softMs = limits.hardMs = 1000000;
+    limits.maxDepth = depth;
+    return Searcher().search(b, limits);
+}
+
+static void testRules() {
+    for (Rule rule : {Rule::Freestyle, Rule::Standard}) {
+        Board six = parse({"XXX.XX"}, BLACK, rule);
+        CHECK((six.cellClass(BLACK, toCell(3, 0)) == C_FIVE) == (rule == Rule::Freestyle));
+        Board five = parse({"XX.XXO"}, BLACK, rule);
+        CHECK(five.cellClass(BLACK, toCell(2, 0)) == C_FIVE);
+        Board three = parse({"", "", "....XX"}, BLACK, rule);
+        CHECK(three.cellClass(BLACK, toCell(6, 2)) == C_OPEN_THREE);
+    }
+}
+
+static void testTactics() {
+    // Complete five rather than block.
+    SearchResult r = solve(parse({"XXXX.", "OOOO."}, BLACK), 4);
+    CHECK(r.move == toCell(4, 0) && r.score == SCORE_MATE - 1);
+    // Block a four.
+    r = solve(parse({"OXXXX.", "..O..O"}, WHITE), 4);
+    CHECK(r.move == toCell(5, 0));
+    // Turn an open three into an open four.
+    r = solve(parse({"", "", "", "....XXX", "...O.O.O"}, BLACK), 4);
+    CHECK((r.move == toCell(3, 3) || r.move == toCell(7, 3)) && r.score == SCORE_MATE - 3);
+    // An open three must be answered next to it.
+    r = solve(parse({"", "", "", "....XXX", "", "....O..O"}, WHITE), 6);
+    CHECK(cellY(r.move) == 3 && (cellX(r.move) >= 2 && cellX(r.move) <= 8));
+    // Two crossing open twos: black wins with a double three.
+    r = solve(parse({"", "", "", "", ".....XX", "....X", "....X", "", "O........O", "O........O"}, BLACK), 8);
+    CHECK(r.score >= SCORE_MATE_BOUND);
+}
+
+static void testLimits() {
+    Board b = parse({"", "", "", "....X.O", ".....XO"}, BLACK);
+    Searcher s;
+    Limits limits;
+    limits.softMs = limits.hardMs = 200;
+    SearchResult r = s.search(b, limits);
+    CHECK(r.move != NO_CELL && r.ms >= 50 && r.ms < 260);
+    limits.start = Limits::Clock::now();
+    limits.softMs = limits.hardMs = 0;
+    r = s.search(b, limits);
+    CHECK(r.move != NO_CELL && b.empty(r.move));
+    limits.softMs = limits.hardMs = 1000000;
+    limits.maxNodes = 5000;
+    CHECK(Searcher().search(b, limits).move == Searcher().search(b, limits).move);
+}
+
+int main() {
+    for (int size : {5, 15, 20})
+        for (Rule rule : {Rule::Freestyle, Rule::Standard}) testIncremental(size, rule);
+    testRules();
+    testTactics();
+    testLimits();
+    std::printf(failures ? "%d checks failed\n" : "all engine tests passed\n", failures);
+    return failures != 0;
+}
