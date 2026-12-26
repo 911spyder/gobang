@@ -25,3 +25,7 @@ Retune the weights (a lower held-out loss does not guarantee stronger play, so a
 
     build/tuner generate standard 15 100 9 4000 1 >> data/s15.txt
     build/tuner fit standard 9 src/weights_standard.inc data/s15.txt
+
+## License
+
+[MIT](LICENSE)
