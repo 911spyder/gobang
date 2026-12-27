@@ -23,9 +23,10 @@ Compare two builds (each opening is played twice, colours swapped):
 | `tools/openings-*.txt` | 200 balanced openings each; `-b` is a second set, to confirm what the first one selected |
 | `tools/tuner.cpp` | Generates self-play games and fits the evaluation weights |
 
-Retune the weights (a lower held-out loss does not guarantee stronger play, so always confirm with a match):
+Retune the weights, using random openings and balanced ones, but never the match sets above (a lower held-out loss does not guarantee stronger play, so always confirm with a match):
 
     build/tuner generate standard 15 100 9 4000 1 >> data/s15.txt
+    build/tuner generate standard 15 240 9 4000 2 balanced-openings.txt >> data/s15.txt
     build/tuner fit standard 9 src/weights_standard.inc data/s15.txt
 
 ## License

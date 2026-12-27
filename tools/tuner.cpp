@@ -1,7 +1,10 @@
 // Learns the evaluation weights from self-play.
 //
-//   tuner generate freestyle|standard SIZE SECONDS THREADS NODES SEED >> games.txt
+//   tuner generate freestyle|standard SIZE SECONDS THREADS NODES SEED [OPENINGS] >> games.txt
 //   tuner fit freestyle|standard THREADS OUTPUT.inc games.txt...
+//
+// OPENINGS is a file as printed by tools/make_openings.py. Balanced openings matter here too:
+// random ones are mostly decided from the start, and teach little about positions that are not.
 //
 // Game lines: rule size opening-length result(1, 0.5 or 0 for the first player) x,y ...
 #include <atomic>
@@ -50,9 +53,32 @@ bool randomOpening(Board& b, std::mt19937_64& rng) {
     return true;
 }
 
-int generate(const std::string& ruleName, int size, double seconds, int threads, uint64_t nodes, uint64_t seed) {
+// One opening per line, as "x,y x,y ...".
+std::vector<std::vector<Cell>> readOpenings(const std::string& file, int size) {
+    std::vector<std::vector<Cell>> result;
+    std::ifstream in(file);
+    std::string line, move;
+    while (std::getline(in, line)) {
+        std::istringstream words(line);
+        std::vector<Cell> cells;
+        int x, y;
+        while (words >> move)
+            if (std::sscanf(move.c_str(), "%d,%d", &x, &y) == 2 && x >= 0 && y >= 0 && x < size && y < size)
+                cells.push_back(toCell(x, y));
+        if (!cells.empty()) result.push_back(cells);
+    }
+    return result;
+}
+
+int generate(const std::string& ruleName, int size, double seconds, int threads, uint64_t nodes, uint64_t seed,
+             const std::string& openingsFile) {
     Rule rule;
     if (!parseRule(ruleName, rule) || size < 9 || size > MAX_SIZE) return 2;
+    std::vector<std::vector<Cell>> openings;
+    if (!openingsFile.empty()) {
+        openings = readOpenings(openingsFile, size);
+        if (openings.empty()) return std::fprintf(stderr, "no openings in %s\n", openingsFile.c_str()), 1;
+    }
     std::mutex mutex;
     auto deadline = Clock::now() + std::chrono::duration<double>(seconds);
     parallel(threads, [&](int id) {
@@ -61,7 +87,11 @@ int generate(const std::string& ruleName, int size, double seconds, int threads,
         searcher.setHashBytes(size_t(4) << 20);
         while (Clock::now() < deadline) {
             Board b(size, rule);
-            if (!randomOpening(b, rng)) continue;
+            if (openings.empty()) {
+                if (!randomOpening(b, rng)) continue;
+            } else {
+                for (Cell c : openings[rng() % openings.size()]) b.play(c);
+            }
             std::vector<Cell> moves;
             Board opening = b;
             int openingLength = b.stones();
@@ -71,7 +101,8 @@ int generate(const std::string& ruleName, int size, double seconds, int threads,
             while (!b.full()) {
                 Limits limits;
                 limits.softMs = limits.hardMs = 1000000;
-                limits.maxNodes = nodes;
+                // Varied, so that games from the same opening differ.
+                limits.maxNodes = nodes / 2 + rng() % (nodes + 1);
                 SearchResult r = searcher.search(b, limits);
                 if (r.score >= SCORE_MATE_BOUND) {  // wins are proven, so stop here
                     result = b.sideToMove() == BLACK;
@@ -179,6 +210,7 @@ int fit(const std::string& ruleName, int threads, const std::string& output, con
     if (!parseRule(ruleName, rule)) return 2;
     Dataset train, held;
     size_t games = 0;
+    std::hash<std::string> hash;
     for (const auto& file : files) {
         std::ifstream in(file);
         if (!in) return std::fprintf(stderr, "cannot read %s\n", file.c_str()), 1;
@@ -188,7 +220,15 @@ int fit(const std::string& ruleName, int threads, const std::string& output, con
             int size, opening;
             double result;
             if (!(words >> name >> size >> opening >> result) || name != ruleName) continue;
-            Dataset& data = games++ % 10 == 0 ? held : train;  // split by game, not by position
+            ++games;
+            // Split by opening: games that share one also share positions, and those must not end
+            // up on both sides.
+            std::string key;
+            auto movesStart = words.tellg();
+            for (int i = 0; i < opening && words >> move; ++i) key += move + ' ';
+            words.clear();
+            words.seekg(movesStart);
+            Dataset& data = hash(key) % 10 == 0 ? held : train;
             Board b(size, rule);
             while (true) {
                 Color us = b.sideToMove();
@@ -282,8 +322,9 @@ int fit(const std::string& ruleName, int threads, const std::string& output, con
 
 int main(int argc, char** argv) {
     std::vector<std::string> a(argv + 1, argv + argc);
-    if (a.size() == 7 && a[0] == "generate")
-        return generate(a[1], std::stoi(a[2]), std::stod(a[3]), std::stoi(a[4]), std::stoull(a[5]), std::stoull(a[6]));
+    if ((a.size() == 7 || a.size() == 8) && a[0] == "generate")
+        return generate(a[1], std::stoi(a[2]), std::stod(a[3]), std::stoi(a[4]), std::stoull(a[5]), std::stoull(a[6]),
+                        a.size() == 8 ? a[7] : "");
     if (a.size() >= 5 && a[0] == "fit") return fit(a[1], std::stoi(a[2]), a[3], {a.begin() + 4, a.end()});
     std::fprintf(stderr, "usage: see the top of tools/tuner.cpp\n");
     return 2;
