@@ -229,6 +229,8 @@ static void testNet() {
     net->numberHalves(halves);
     net->table.resize(size_t(count * (count + 1) / 2));
     for (auto& row : net->table) for (int16_t& x : row.v) x = int16_t(300 * number());
+    for (auto& w : net->weight0) for (float& x : w) x = number() / 500;
+    for (float& x : net->bias0) x = number();
     for (auto& w : net->weight1) for (float& x : w) x = number() / 4;
     for (auto& w : net->weight2) for (float& x : w) x = number() / 4;
     for (float& x : net->weight3) x = number() / 4;

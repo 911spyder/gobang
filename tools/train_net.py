@@ -7,14 +7,15 @@ What the network computes, for each player's point of view:
     cell  = sum over the 4 directions of table[line pattern]       (DIM numbers per empty cell)
     total = sum over all empty cells of clip(cell, 0, 1)
 and then, for the side to move:
-    log-odds of winning = static evaluation + head(own total, opponent's total)
+    local = sum over the regions, 3x3 cells each, of relu(layer(own total there, opponent's total there))
+    log-odds of winning = static evaluation + head(local, own total, opponent's total)
 
 The table has a row for each possible line pattern: the 5 cells to either side. Rows are not free
 parameters. A small network ("mapper") computes them from the pattern, so that patterns that never
 occurred in training still get sensible values. The engine only needs the finished table.
 
 Reading a line backwards gives the same row, and all four directions share the table, so mirrored
-and rotated boards get exactly the same evaluation.
+and rotated boards get exactly the same evaluation (if the size is a multiple of 3).
 """
 import argparse
 import math
@@ -33,7 +34,10 @@ CELL_SCALE = 1016  # integer units per 1.0 in the table: 8 * 127
 TABLE_LIMIT = 7.8  # at most 32767 / CELL_SCALE / 4
 TOTAL_SCALE = 1 / 8  # as in src/net.cpp
 INPUT_GAIN = 4  # further scaling of the head's inputs, for training only; found by experiment
-MAGIC = 0x314E4247
+REGION = 3  # width of a region in cells; the board's size has to be a multiple
+REGION_GAIN = 12.5 / REGION**2  # these two keep the regions' numbers in a range that trains well
+LOCAL_GAIN = 0.09
+MAGIC = 0x324E4247
 
 
 def load(path, size):
@@ -67,7 +71,7 @@ def all_patterns():
 
 
 class Net(nn.Module):
-    def __init__(self, size, dim, hidden):
+    def __init__(self, size, dim, hidden, local):
         super().__init__()
         self.size, self.dim = size, dim
         sides = half_lines()
@@ -79,7 +83,8 @@ class Net(nn.Module):
         # Adding the two halves makes the direction of reading irrelevant.
         self.encoder = nn.Sequential(nn.Linear(20, 128), nn.ReLU(), nn.Linear(128, 128), nn.ReLU())
         self.mapper = nn.Sequential(nn.Linear(128, 128), nn.ReLU(), nn.Linear(128, dim))
-        self.head = nn.Sequential(nn.Linear(2 * dim, hidden), nn.ReLU(), nn.Linear(hidden, hidden), nn.ReLU(),
+        self.local = nn.Linear(2 * dim, local)
+        self.head = nn.Sequential(nn.Linear(local + 2 * dim, hidden), nn.ReLU(), nn.Linear(hidden, hidden), nn.ReLU(),
                                   nn.Linear(hidden, 1))
         # Cells start in the middle of the range that is not clipped, where they can learn.
         nn.init.constant_(self.mapper[2].bias, 0.3 / 4)
@@ -109,15 +114,19 @@ class Net(nn.Module):
         return F.embedding(self.rows(cells), table).sum(2)
 
     def totals(self, table, cells, empty):
-        return (self.cells(table, cells).clamp(0, 1) * empty).sum(1) * TOTAL_SCALE
+        """By region."""
+        n = self.size // REGION
+        cells = self.cells(table, cells).clamp(0, 1) * empty
+        return cells.view(-1, n, REGION, n, REGION, self.dim).sum((2, 4)).flatten(1, 2)
 
     def forward(self, cells, evals):
         cells = cells.int()
         empty = (cells == 0).unsqueeze(2).float()
         swapped = torch.where(cells == 0, cells, 3 - cells)
         table = self.table()
-        both = torch.cat([self.totals(table, cells, empty), self.totals(table, swapped, empty)], 1)
-        return evals / EVAL_SCALE + self.head(both * INPUT_GAIN).squeeze(1)
+        both = torch.cat([self.totals(table, cells, empty), self.totals(table, swapped, empty)], 2)
+        local = F.relu(self.local(both * REGION_GAIN)).sum(1) * LOCAL_GAIN
+        return evals / EVAL_SCALE + self.head(torch.cat([local, both.sum(1) * TOTAL_SCALE * INPUT_GAIN], 1)).squeeze(1)
 
 
 def targets(data, blend):
@@ -136,10 +145,14 @@ def save(net, path):
         table = torch.round(net.table() * CELL_SCALE).short().cpu().numpy()
     with open(path, "wb") as f:
         sides = half_lines()
-        f.write(struct.pack("<4I", MAGIC, net.dim, net.head[0].out_features, len(sides)))
+        f.write(struct.pack("<6I", MAGIC, net.dim, net.head[0].out_features, len(sides), net.local.out_features, REGION))
         f.write(np.array(sides, "u1").tobytes())
         f.write(table.astype("<i2").tobytes())
-        for layer, gain in ((net.head[0], INPUT_GAIN), (net.head[2], 1), (net.head[4], 1)):
+        # The constant factors of the inputs become part of the weights; the engine's cells count to 127.
+        first = torch.full((net.head[0].in_features,), float(INPUT_GAIN))
+        first[:net.local.out_features] = LOCAL_GAIN
+        for layer, gain in ((net.local, REGION_GAIN / 127), (net.head[0], first.to(net.head[0].weight.device)),
+                            (net.head[2], 1), (net.head[4], 1)):
             f.write((layer.weight * gain).detach().cpu().numpy().astype("<f4").tobytes())
             f.write(layer.bias.detach().cpu().numpy().astype("<f4").tobytes())
 
@@ -151,6 +164,7 @@ def main():
     parser.add_argument("--size", type=int, default=15)
     parser.add_argument("--dim", type=int, default=32)
     parser.add_argument("--hidden", type=int, default=32)
+    parser.add_argument("--local", type=int, default=32, help="numbers per region")
     parser.add_argument("--batch", type=int, default=4096)
     parser.add_argument("--epochs", type=float, default=10)
     parser.add_argument("--rate", type=float, default=2e-3)
@@ -163,7 +177,7 @@ def main():
     train, held = (np.concatenate([load(f"{p}-{kind}.bin", args.size) for p in args.prefix]) for kind in ("train", "held"))
     held = held[rng.permutation(len(held))[:100000]]
     goal, held_goal = targets(train, args.blend), targets(held, args.blend)
-    net = Net(args.size, args.dim, args.hidden).to(args.device)
+    net = Net(args.size, args.dim, args.hidden, args.local).to(args.device)
     if args.start:
         net.load_state_dict(torch.load(args.start, map_location=args.device))
     optimizer = torch.optim.AdamW(net.parameters(), lr=args.rate, weight_decay=1e-4)

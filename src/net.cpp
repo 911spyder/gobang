@@ -7,7 +7,7 @@
 #include "eval.h"
 
 namespace {
-constexpr uint32_t MAGIC = 0x314E4247;
+constexpr uint32_t MAGIC = 0x324E4247;
 constexpr float TOTAL_SCALE = 1.f / 127 / 8;  // see CELL_SCALE and TOTAL_SCALE in train_net.py
 
 // The next two functions take most of the time, so they use vector instructions explicitly where
@@ -35,7 +35,6 @@ void replaceRow(int16_t* cell, const int16_t* add, const int16_t* remove) {
     }
 }
 
-// Clipping to 0..127 lets the total of 400 cells fit 16 bits, taken as unsigned.
 template <int Sign>
 void addClipped(int16_t* total, const int16_t* cell) {
     for (int i = 0; i < 2 * NET_DIM; i += LANES) {  // both sides
@@ -50,9 +49,9 @@ void addClipped(int16_t* total, const int16_t* cell) {
 bool Net::load(const std::string& file) {
     std::ifstream in(file, std::ios::binary);
     auto read = [&](void* to, size_t bytes) { return bool(in.read(static_cast<char*>(to), std::streamsize(bytes))); };
-    uint32_t header[4];
+    uint32_t header[6];
     if (!read(header, sizeof header) || header[0] != MAGIC || header[1] != NET_DIM || header[2] != NET_HIDDEN ||
-        header[3] > 1u << KEY_BITS / 2)
+        header[3] > 1u << KEY_BITS / 2 || header[4] != NET_LOCAL || header[5] != REGION_WIDTH)
         return false;
     std::vector<uint8_t> halves(size_t(header[3]) * LINE_REACH);
     table.resize(size_t(header[3]) * (header[3] + 1) / 2);
@@ -66,7 +65,9 @@ bool Net::load(const std::string& file) {
             for (int i = 0; i < inputs; ++i) weight[i * outputs + o] = w[size_t(o * inputs + i)];
         return true;
     };
-    return layer(&weight1[0][0], bias1, 2 * NET_DIM, NET_HIDDEN) && layer(&weight2[0][0], bias2, NET_HIDDEN, NET_HIDDEN) &&
+    return layer(&weight0[0][0], bias0, 2 * NET_DIM, NET_LOCAL) &&
+           layer(&weight1[0][0], bias1, NET_LOCAL + 2 * NET_DIM, NET_HIDDEN) &&
+           layer(&weight2[0][0], bias2, NET_HIDDEN, NET_HIDDEN) &&
            layer(weight3, &bias3, NET_HIDDEN, 1);
 }
 
@@ -89,7 +90,9 @@ void Net::numberHalves(const std::vector<uint8_t>& cells) {
 
 template <int Sign>
 void NetState::account(Cell c) {
-    addClipped<Sign>(total_[0], cell_[c][0]);
+    int region = regionOf_[c];
+    addClipped<Sign>(total_[region][0], cell_[c][0]);
+    stale_[BLACK][region] = stale_[WHITE][region] = true;
 }
 
 void NetState::reset(const Board& b) {
@@ -98,6 +101,10 @@ void NetState::reset(const Board& b) {
     std::memset(cell_, 0, sizeof cell_);
     std::memset(total_, 0, sizeof total_);
     std::fill(std::begin(counted_), std::end(counted_), false);
+    std::fill_n(&stale_[0][0], 2 * MAX_REGIONS, true);
+    int perRow = (size_ + REGION_WIDTH - 1) / REGION_WIDTH;
+    regions_ = perRow * perRow;
+    for (Cell c : b.cells()) regionOf_[c] = uint8_t(cellY(c) / REGION_WIDTH * perRow + cellX(c) / REGION_WIDTH);
     for (Cell c : b.cells()) {
         for (int d = 0; d < 4; ++d) {
             key_[c][d] = b.lineKey(c, d);
@@ -156,18 +163,43 @@ void NetState::update(const Board& b) {
         if (!counted_[c] && b.empty(c)) account<1>(c), counted_[c] = true;
 }
 
+void NetState::judgeRegion(Color us, int region) {
+    const Net& n = *net_;
+    // A local copy, so that the compiler can keep it in registers.
+    alignas(64) float sum[NET_LOCAL];
+    std::copy_n(n.bias0, NET_LOCAL, sum);
+    for (int side : {0, 1}) {
+        const int16_t* total = total_[region][side ? ~us : us];
+        const float(*weight)[NET_LOCAL] = n.weight0 + side * NET_DIM;
+        for (int i = 0; i < NET_DIM; ++i) {
+            float x = total[i];
+            for (int o = 0; o < NET_LOCAL; ++o) sum[o] += x * weight[i][o];
+        }
+    }
+    for (int o = 0; o < NET_LOCAL; ++o) local_[us][region][o] = std::max(sum[o], 0.f);
+    stale_[us][region] = false;
+}
+
 int NetState::evaluate(const Board& b) {
     if (size_ != b.size()) reset(b);
     else update(b);
     const Net& n = *net_;
     Color us = b.sideToMove();
-    alignas(64) float x[2 * NET_DIM], h1[NET_HIDDEN], h2[NET_HIDDEN];
+    // Clipping to 0..127 lets the total of 400 cells fit 16 bits, taken as unsigned.
+    alignas(64) uint16_t total[2][NET_DIM] = {};
+    alignas(64) float x[NET_LOCAL + 2 * NET_DIM] = {}, h1[NET_HIDDEN], h2[NET_HIDDEN];
+    for (int r = 0; r < regions_; ++r) {
+        if (stale_[us][r]) judgeRegion(us, r);
+        for (int i = 0; i < NET_LOCAL; ++i) x[i] += local_[us][r][i];
+        for (int side : {0, 1})
+            for (int i = 0; i < NET_DIM; ++i) total[side][i] = uint16_t(total[side][i] + total_[r][side][i]);
+    }
     for (int i = 0; i < NET_DIM; ++i) {
-        x[i] = float(uint16_t(total_[us][i])) * TOTAL_SCALE;
-        x[NET_DIM + i] = float(uint16_t(total_[~us][i])) * TOTAL_SCALE;
+        x[NET_LOCAL + i] = float(total[us][i]) * TOTAL_SCALE;
+        x[NET_LOCAL + NET_DIM + i] = float(total[~us][i]) * TOTAL_SCALE;
     }
     std::copy_n(n.bias1, NET_HIDDEN, h1);
-    for (int i = 0; i < 2 * NET_DIM; ++i)
+    for (int i = 0; i < NET_LOCAL + 2 * NET_DIM; ++i)
         for (int o = 0; o < NET_HIDDEN; ++o) h1[o] += x[i] * n.weight1[i][o];
     std::copy_n(n.bias2, NET_HIDDEN, h2);
     for (int i = 0; i < NET_HIDDEN; ++i)
