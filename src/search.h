@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "eval.h"
 #include "net.h"
@@ -101,6 +102,9 @@ private:
     int history_[2][BOARD_CELLS] = {};
     // The last two moves that refuted something at this distance from the root.
     Cell killers_[MAX_PLY + 1][2] = {};
+    // Room for the candidates of each ply. As local variables they would overflow the stack in long
+    // forced lines: threads get 512 KB on macOS, and even the main program only 1 MB on Windows.
+    std::vector<Move> moves_;
     Limits limits_;
     // Positions visited, those of the solver included.
     uint64_t nodes_ = 0;

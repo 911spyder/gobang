@@ -17,6 +17,10 @@ endif()
 
 add_library(engine STATIC src/patterns.cpp src/board.cpp src/eval.cpp src/net.cpp src/search.cpp src/threats.cpp)
 target_include_directories(engine PUBLIC src)
+if(NOT MSVC)
+  # The search recurses up to 256 plies deep, so large local arrays would overflow the stack.
+  target_compile_options(engine PRIVATE -Wframe-larger-than=2048)
+endif()
 
 # Gomocup requires the "pbrain-" prefix, and "64" in the name of x64 builds.
 add_executable(pbrain-gobang64 src/main.cpp src/protocol.cpp)

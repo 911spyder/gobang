@@ -195,7 +195,7 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
         if (eval >= needed) return eval;
     }
 
-    Move moves[MAX_MOVES];
+    Move* moves = &moves_[size_t(ply) * MAX_MOVES];
     // Step 5: search the moves.
     int n = generate(b, moves, ttMove, ply);
     int best = -INF, originalAlpha = alpha;
@@ -296,22 +296,23 @@ SearchResult Searcher::search(const Board& position, const Limits& limits) {
         table_.reset(static_cast<Entry*>(std::calloc(entryCount_, sizeof(Entry))));
         if (!table_) throw std::bad_alloc();
     }
+    moves_.resize(size_t(MAX_PLY) * MAX_MOVES);
     std::fill_n(refuted_, BOARD_CELLS, 0);
     std::fill_n(&killers_[0][0], 2 * (MAX_PLY + 1), NO_CELL);
     // Experience from the previous move of the game still helps, but should not dominate.
     for (auto& color : history_)
         for (int& h : color) h /= 4;
 
-    Board b = position;
+    auto copy = std::make_unique<Board>(position);  // too large for the stack
+    Board& b = *copy;
     Color us = b.sideToMove(), them = ~us;
     // With an immediate win or a single legal defence there is nothing to think about.
     bool forced = b.count(us, C_FIVE) || b.count(them, C_FIVE) || b.count(us, C_OPEN_FOUR);
 
     // Fallback in case the budget runs out before the first move is searched.
     if (!forced) {
-        Move moves[MAX_MOVES];
-        generate(b, moves, NO_CELL, 0);
-        result.move = moves[0].cell;
+        generate(b, moves_.data(), NO_CELL, 0);
+        result.move = moves_[0].cell;
     }
 
     auto elapsed = [&] {
