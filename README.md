@@ -17,7 +17,7 @@ Compare two builds (each opening is played twice, colours swapped):
 | `src/search` | Alpha-beta search |
 | `src/eval`, `src/weights_*.inc` | Static evaluation and its learned weights |
 | `src/net` | Prototype of a neural network that corrects the evaluation in freestyle 15x15; used if a network file is given as argument |
-| `nets/freestyle15.bin` | Trained network; at 100 ms per move +47 Elo (95%: +17 to +78) over the engine without it |
+| `nets/freestyle15.bin` | Trained network; at 100 ms per move +120 Elo (95%: +85 to +158) over the engine without it |
 | `src/threats` | Solver for forced wins by fours (VCF) and by fours and open threes (VCT) |
 | `src/protocol` | Gomocup text protocol and time management |
 | `tools/match.py` | Match runner with Elo and SPRT; works with any Gomocup-protocol engine |
@@ -41,6 +41,8 @@ Train a network (needs PyTorch and numpy; `--help` explains the design), and pla
     build/tuner export freestyle 15 data/nn data/nn.txt
     tools/train_net.py data/nn data/net.bin --epochs 4 --rate 3e-3 --blend 0.1
     build/pbrain-gobang64 data/net.bin
+
+With a network file as last argument, `generate` plays with that network. Games of the first network, added to the older ones, made the second one 64 Elo stronger (95%: +30 to +99).
 
 ## License
 
