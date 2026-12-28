@@ -17,7 +17,7 @@ Compare two builds (each opening is played twice, colours swapped):
 | `src/search` | Alpha-beta search |
 | `src/eval`, `src/weights_*.inc` | Static evaluation and its learned weights |
 | `src/net` | Prototype of a neural network that corrects the evaluation in freestyle 15x15; used if a network file is given as argument |
-| `nets/freestyle15.bin` | Trained network; at 100 ms per move +120 Elo (95%: +85 to +158) over the engine without it |
+| `nets/freestyle15.bin` | Trained network; at 100 ms per move +43 Elo (95%: +11 to +76) over the one of v0.4, which was +120 (+85 to +158) over the engine without a network. Files of other versions do not fit |
 | `src/threats` | Solver for forced wins by fours (VCF) and by fours and open threes (VCT) |
 | `src/protocol` | Gomocup text protocol and time management |
 | `tools/match.py` | Match runner with Elo and SPRT; works with any Gomocup-protocol engine |
