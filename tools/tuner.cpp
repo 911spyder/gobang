@@ -1,12 +1,13 @@
 // Learns the evaluation weights from self-play.
 //
-//   tuner generate freestyle|standard SIZE SECONDS THREADS NODES SEED [OPENINGS] >> games.txt
+//   tuner generate freestyle|standard SIZE SECONDS THREADS NODES SEED [OPENINGS [NET]] >> games.txt
 //   tuner fit freestyle|standard THREADS OUTPUT.inc games.txt...
 //   tuner score NET SIZE positions.bin
 //   tuner export freestyle|standard SIZE OUTPUT-PREFIX games.txt...
 //
 // OPENINGS is a file as printed by tools/make_openings.py. Balanced openings matter here too:
 // random ones are mostly decided from the start, and teach little about positions that are not.
+// NET is a network file for the engine to play with, so that the next network learns from better games.
 //
 // Game lines: rule size opening-length result(1, 0.5 or 0 for the first player) x,y ... | score ...
 // A move marked with * was random, so the final result says nothing about the positions before it.
@@ -89,7 +90,7 @@ Cell randomQuietMove(const Board& b, std::mt19937_64& rng) {
 }
 
 int generate(const std::string& ruleName, int size, double seconds, int threads, uint64_t nodes, uint64_t seed,
-             const std::string& openingsFile) {
+             const std::string& openingsFile, const std::string& netFile) {
     Rule rule;
     if (!parseRule(ruleName, rule) || size < 9 || size > MAX_SIZE) return 2;
     std::vector<std::vector<Cell>> openings;
@@ -97,12 +98,20 @@ int generate(const std::string& ruleName, int size, double seconds, int threads,
         openings = readOpenings(openingsFile, size);
         if (openings.empty()) return std::fprintf(stderr, "no openings in %s\n", openingsFile.c_str()), 1;
     }
+    std::unique_ptr<Net> net;  // shared by all threads, which only read it
+    if (!netFile.empty()) {
+        // The search would silently ignore it elsewhere.
+        if (rule != Rule::Freestyle || size != 15) return std::fprintf(stderr, "networks are for freestyle 15\n"), 2;
+        net = std::make_unique<Net>();
+        if (!net->load(netFile)) return std::fprintf(stderr, "cannot load %s\n", netFile.c_str()), 1;
+    }
     std::mutex mutex;
     auto deadline = Clock::now() + std::chrono::duration<double>(seconds);
     parallel(threads, [&](int id) {
         std::mt19937_64 rng(seed * 1000 + uint64_t(id));
         Searcher searcher;
         searcher.setHashBytes(size_t(4) << 20);
+        searcher.setNet(net.get());
         while (Clock::now() < deadline) {
             Board b(size, rule);
             if (openings.empty()) {
@@ -432,9 +441,9 @@ int scorePositions(const std::string& netFile, int size, const std::string& file
 
 int main(int argc, char** argv) {
     std::vector<std::string> a(argv + 1, argv + argc);
-    if ((a.size() == 7 || a.size() == 8) && a[0] == "generate")
+    if (a.size() >= 7 && a.size() <= 9 && a[0] == "generate")
         return generate(a[1], std::stoi(a[2]), std::stod(a[3]), std::stoi(a[4]), std::stoull(a[5]), std::stoull(a[6]),
-                        a.size() == 8 ? a[7] : "");
+                        a.size() >= 8 ? a[7] : "", a.size() == 9 ? a[8] : "");
     if (a.size() >= 5 && a[0] == "fit") return fit(a[1], std::stoi(a[2]), a[3], {a.begin() + 4, a.end()});
     if (a.size() == 4 && a[0] == "score") return scorePositions(a[1], std::stoi(a[2]), a[3]);
     if (a.size() >= 5 && a[0] == "export") return exportPositions(a[1], std::stoi(a[2]), a[3], {a.begin() + 4, a.end()});
