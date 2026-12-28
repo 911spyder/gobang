@@ -67,7 +67,8 @@ private:
         int8_t depth;
         // Whether the score is exact, or only a lower or upper limit; see enum Bound.
         uint8_t bound;
-        uint16_t unused;
+        // Whether a forced win or loss found here is certain, see careful_.
+        bool proven;
     };
     static_assert(sizeof(Entry) == 16);
     // A candidate, with its priority: higher is tried earlier.
@@ -82,8 +83,10 @@ private:
     // Searches `depth` plies below the current position, which is `ply` moves away from the root.
     // Returns the score if it lies between alpha and beta, and otherwise a limit on that side.
     int negamax(Board& b, int alpha, int beta, int depth, int ply);
-    // Fills `moves` with the candidates, best first.
+    // Fills `moves` with the candidates and returns their number. Only the most promising ones,
+    // NODE_WIDTH or at the root ROOT_WIDTH, are in order, best first.
     int generate(const Board& b, Move* moves, Cell ttMove, int ply) const;
+    static void sortMoves(Move* first, Move* middle, Move* last);
     // The static evaluation, corrected by the network. The caller only wants to know where the
     // score lies relative to alpha and beta. If the quick evaluation is far outside that window,
     // the correction would hardly change the answer, and is not worth its time.
@@ -114,6 +117,11 @@ private:
     NetState netState_;
     // Set when the budget is used up. From then on all scores are meaningless and discarded.
     bool stopped_ = false;
+    // Normally only the most promising moves are searched, so a position may look lost because its
+    // saving move was not among them. Such a score is good enough to compare moves, but not to end
+    // the thinking. In careful mode the other moves are tried too before a position counts as lost,
+    // and wins and losses in the table that were found without that care are ignored.
+    bool careful_ = false;
     int refuted_[BOARD_CELLS] = {};  // scores of root moves proven to lose, else 0
     // Best move and score of the current iteration, usable even when it is interrupted.
     Cell rootMove_ = NO_CELL;

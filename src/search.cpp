@@ -16,8 +16,7 @@ enum Bound : uint8_t { NONE, UPPER, LOWER, EXACT };
 constexpr int INF = 32000;
 constexpr int MAX_MOVES = MAX_SIZE * MAX_SIZE;
 // How many candidates are considered. Narrower inner nodes make the search deeper; 12 beat 8, 18,
-// 30 and 50 in matches. The price is that a loss is never fully proven: the saving move may be one
-// that was not considered.
+// 30 and 50 in matches. See careful_ for the others.
 constexpr int ROOT_WIDTH = 60;
 constexpr int NODE_WIDTH = 12;
 // Pruning settings, found by matches. Scores are in units of EVAL_SCALE.
@@ -98,13 +97,16 @@ int Searcher::generate(const Board& b, Move* moves, Cell ttMove, int ply) const 
                 if (b.empty(c)) add(c);
     }
 
-    // The root keeps all moves, see negamax().
-    int width = ply == 0 ? n : std::min(n, NODE_WIDTH);
-    std::partial_sort(moves, moves + width, moves + n, [](const Move& a, const Move& c) {
+    sortMoves(moves, moves + std::min(n, ply == 0 ? ROOT_WIDTH : NODE_WIDTH), moves + n);
+    return n;
+}
+
+// Puts the best moves first, up to `middle`.
+void Searcher::sortMoves(Move* first, Move* middle, Move* last) {
+    std::partial_sort(first, middle, last, [](const Move& a, const Move& c) {
         // The cell number breaks ties, so that results do not depend on the sort algorithm.
         return a.order != c.order ? a.order > c.order : a.cell < c.cell;
     });
-    return width;
 }
 
 // The order of the steps matters: first what is certain and cheap (fives and open fours), then
@@ -164,7 +166,8 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
     Cell ttMove = NO_CELL;
     if (entry.bound != NONE && entry.key == hash) {
         ttMove = entry.move;
-        if (ply > 0 && entry.depth >= depth) {
+        bool trusted = !careful_ || entry.proven || std::abs(entry.score) < SCORE_MATE_BOUND;
+        if (ply > 0 && entry.depth >= depth && trusted) {
             int s = fromTable(entry.score, ply);
             if (entry.bound == EXACT || (entry.bound == LOWER && s >= beta) ||
                 (entry.bound == UPPER && s <= alpha))
@@ -179,7 +182,7 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
         nodes_ += solver_.nodes() - before;
         int score = win ? SCORE_MATE - ply - win.plies : staticScore(b, alpha, beta);
         // A deeper entry for this position is worth more, unless we found a win.
-        if (win || entry.key != hash) entry = {hash, int16_t(toTable(score, ply)), win.move, 0, EXACT, 0};
+        if (win || entry.key != hash) entry = {hash, int16_t(toTable(score, ply)), win.move, 0, EXACT, true};
         return score;
     }
 
@@ -198,12 +201,16 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
     Move* moves = &moves_[size_t(ply) * MAX_MOVES];
     // Step 5: search the moves.
     int n = generate(b, moves, ttMove, ply);
+    int width = ply == 0 ? ROOT_WIDTH : NODE_WIDTH;
     int best = -INF, originalAlpha = alpha;
     Cell bestMove = NO_CELL;
 
     for (int i = 0; i < n; ++i) {
-        // At the root, look past the most promising moves only if all of those lose.
-        if (ply == 0 && i >= ROOT_WIDTH && best > -SCORE_MATE_BOUND) break;
+        // Look past the most promising moves only if all of those lose, and until one does not.
+        if (i >= width) {
+            if (best > -SCORE_MATE_BOUND || (ply > 0 && !careful_)) break;
+            if (i == width) sortMoves(moves + i, moves + n, moves + n);
+        }
         Cell c = moves[i].cell;
         // Neither makes nor prevents an immediate threat.
         bool quiet = !defending && b.cellClass(us, c) < C_OPEN_THREE &&
@@ -233,6 +240,7 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
                 // reply matters and none is reduced.
                 reduction = 1;
             }
+            if (ply > 0 && i >= width) reduction = 0;
             score = -negamax(b, -alpha - 1, -alpha, depth - 1 - reduction, ply + 1);
             if (score > alpha && reduction)
                 score = -negamax(b, -alpha - 1, -alpha, depth - 1, ply + 1);
@@ -269,7 +277,7 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
 
     // Step 6: remember the result.
     Bound bound = best >= beta ? LOWER : best > originalAlpha ? EXACT : UPPER;
-    entry = {hash, int16_t(toTable(best, ply)), bestMove, int8_t(depth), bound, 0};
+    entry = {hash, int16_t(toTable(best, ply)), bestMove, int8_t(depth), bound, careful_};
     return best;
 }
 
@@ -280,7 +288,7 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
 SearchResult Searcher::search(const Board& position, const Limits& limits) {
     limits_ = limits;
     nodes_ = nextClockCheck_ = 0;
-    stopped_ = false;
+    stopped_ = careful_ = false;
     SearchResult result;
     if (position.full()) return result;
     if (position.stones() == 0) {
@@ -354,6 +362,12 @@ SearchResult Searcher::search(const Board& position, const Limits& limits) {
             result.score = stopped_ ? rootScore_ : score;
         }
         if (stopped_) break;
+        // A win or loss ends the thinking below, so make sure of it first.
+        if (!forced && !careful_ && std::abs(score) >= SCORE_MATE_BOUND) {
+            careful_ = true;
+            --depth;
+            continue;
+        }
         result.depth = depth;
         // Does the chosen move allow the opponent a forced win? If so, choose again.
         if (!forced && depth >= 3 && std::abs(score) < SCORE_MATE_BOUND && !verified[result.move]) {

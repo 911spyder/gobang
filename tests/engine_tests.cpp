@@ -139,6 +139,13 @@ static void testTactics() {
     // Two crossing open twos: black wins with a double three.
     r = solve(parse({"", "", "", "", ".....XX", "....X", "....X", "", "O........O", "O........O"}, BLACK), 8);
     CHECK(r.score >= SCORE_MATE_BOUND);
+    // From a lost game: the search claimed a win here, as the opponent's saving move was not among
+    // the most promising ones.
+    Board b(15, Rule::Freestyle);
+    for (auto [x, y] : {std::pair{4, 4}, {5, 4}, {9, 7}, {7, 6}, {7, 9}, {7, 5}, {7, 7}, {8, 7},
+                        {6, 5}, {8, 8}, {8, 9}, {6, 6}, {5, 7}, {8, 5}, {8, 6}, {9, 4}})
+        b.play(toCell(x, y));
+    CHECK(solve(b, 8).score < SCORE_MATE_BOUND);
 }
 
 // Plays out claimed wins: every first reply must leave a win, and so must every
