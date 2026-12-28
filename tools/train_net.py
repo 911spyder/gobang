@@ -31,7 +31,8 @@ EVAL_SCALE = 1600  # as in src/eval.h
 MATE_BOUND = 29000  # as in src/search.h
 CELL_SCALE = 1016  # integer units per 1.0 in the table: 8 * 127
 TABLE_LIMIT = 7.8  # at most 32767 / CELL_SCALE / 4
-TOTAL_SCALE = 1 / 8  # keeps the head's inputs at a moderate size
+TOTAL_SCALE = 1 / 8  # as in src/net.cpp
+INPUT_GAIN = 4  # further scaling of the head's inputs, for training only; found by experiment
 MAGIC = 0x314E4247
 
 
@@ -116,7 +117,7 @@ class Net(nn.Module):
         swapped = torch.where(cells == 0, cells, 3 - cells)
         table = self.table()
         both = torch.cat([self.totals(table, cells, empty), self.totals(table, swapped, empty)], 1)
-        return evals / EVAL_SCALE + self.head(both).squeeze(1)
+        return evals / EVAL_SCALE + self.head(both * INPUT_GAIN).squeeze(1)
 
 
 def targets(data, blend):
@@ -138,8 +139,8 @@ def save(net, path):
         f.write(struct.pack("<4I", MAGIC, net.dim, net.head[0].out_features, len(sides)))
         f.write(np.array(sides, "u1").tobytes())
         f.write(table.astype("<i2").tobytes())
-        for layer in (net.head[0], net.head[2], net.head[4]):
-            f.write(layer.weight.detach().cpu().numpy().astype("<f4").tobytes())
+        for layer, gain in ((net.head[0], INPUT_GAIN), (net.head[2], 1), (net.head[4], 1)):
+            f.write((layer.weight * gain).detach().cpu().numpy().astype("<f4").tobytes())
             f.write(layer.bias.detach().cpu().numpy().astype("<f4").tobytes())
 
 

@@ -21,6 +21,9 @@
 
 constexpr int SCORE_MATE = 30000;
 constexpr int SCORE_MATE_BOUND = 29000;  // beyond this: a win or loss found by search
+// The network is not asked if the static evaluation is further than this from the window.
+// Doing without it there wins back most of the speed that the network costs.
+constexpr int NET_MARGIN = 3000;
 // Hard limit on the length of a line, to bound the recursion.
 constexpr int MAX_PLY = 256;
 
@@ -80,7 +83,14 @@ private:
     int negamax(Board& b, int alpha, int beta, int depth, int ply);
     // Fills `moves` with the candidates, best first.
     int generate(const Board& b, Move* moves, Cell ttMove, int ply) const;
-    int staticScore(const Board& b) { return netState_.active() ? netState_.evaluate(b) : evaluate(b); }
+    // The static evaluation, corrected by the network. The caller only wants to know where the
+    // score lies relative to alpha and beta. If the quick evaluation is far outside that window,
+    // the correction would hardly change the answer, and is not worth its time.
+    int staticScore(const Board& b, int alpha, int beta) {
+        int quick = evaluate(b);
+        if (!netState_.active() || quick >= beta + NET_MARGIN || quick <= alpha - NET_MARGIN) return quick;
+        return netState_.evaluate(b);
+    }
     // Has the time or node limit been reached? Checks the clock only now and then.
     bool outOfBudget();
 

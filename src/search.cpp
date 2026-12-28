@@ -120,7 +120,7 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
         if (ply == 0) rootMove_ = b.find(us, C_FIVE);
         return SCORE_MATE - ply - 1;
     }
-    if (ply >= MAX_PLY) return staticScore(b);
+    if (ply >= MAX_PLY) return staticScore(b, alpha, beta);
     if (b.count(them, C_FIVE)) {
         // Only one reply can hold; it costs no depth.
         Cell block = b.find(them, C_FIVE);
@@ -142,7 +142,7 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
         depth = 0;
         // Look for a win by fours only where there is a four to play and the
         // static score does not already suffice.
-        int score = staticScore(b);
+        int score = staticScore(b, alpha, beta);
         bool threatened = b.count(them, C_OPEN_FOUR) > 0;
         bool haveFour = b.count(us, C_FOUR) || b.count(us, C_FOUR_THREE);
         if (!threatened && (score >= beta || !haveFour)) return score;
@@ -177,7 +177,7 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
         uint64_t before = solver_.nodes();
         ThreatSolver::Win win = solver_.vcf(b, LEAF_VCF_NODES);
         nodes_ += solver_.nodes() - before;
-        int score = win ? SCORE_MATE - ply - win.plies : staticScore(b);
+        int score = win ? SCORE_MATE - ply - win.plies : staticScore(b, alpha, beta);
         // A deeper entry for this position is worth more, unless we found a win.
         if (win || entry.key != hash) entry = {hash, int16_t(toTable(score, ply)), win.move, 0, EXACT, 0};
         return score;
@@ -190,8 +190,9 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
     bool narrow = ply > 0 && beta - alpha == 1 && std::abs(beta) < SCORE_MATE_BOUND;
     if (narrow && !defending && depth <= AHEAD_DEPTH && !b.count(them, C_FOUR_THREE)) {
         // So far ahead that the opponent is not expected to catch up in time.
-        int eval = staticScore(b);
-        if (eval - AHEAD_MARGIN * depth >= beta) return eval;
+        int needed = beta + AHEAD_MARGIN * depth;
+        int eval = staticScore(b, needed - 1, needed);
+        if (eval >= needed) return eval;
     }
 
     Move moves[MAX_MOVES];

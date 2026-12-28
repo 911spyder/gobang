@@ -16,6 +16,7 @@ Compare two builds (each opening is played twice, colours swapped):
 | `src/board` | Position with incrementally updated patterns and evaluation |
 | `src/search` | Alpha-beta search |
 | `src/eval`, `src/weights_*.inc` | Static evaluation and its learned weights |
+| `src/net` | Prototype of a neural network that corrects the evaluation in freestyle 15x15; used if a network file is given as argument |
 | `src/threats` | Solver for forced wins by fours (VCF) and by fours and open threes (VCT) |
 | `src/protocol` | Gomocup text protocol and time management |
 | `tools/match.py` | Match runner with Elo and SPRT; works with any Gomocup-protocol engine |
@@ -28,6 +29,13 @@ Retune the weights, using random openings and balanced ones, but never the match
     build/tuner generate standard 15 100 9 4000 1 >> data/s15.txt
     build/tuner generate standard 15 240 9 4000 2 balanced-openings.txt >> data/s15.txt
     build/tuner fit standard 9 src/weights_standard.inc data/s15.txt
+
+Train a network (needs PyTorch and numpy; `--help` explains the design), and play with it:
+
+    build/tuner generate freestyle 15 900 9 2500 1 balanced-openings.txt > data/nn.txt
+    build/tuner export freestyle 15 data/nn data/nn.txt
+    tools/train_net.py data/nn data/net.bin --epochs 4 --rate 3e-3 --blend 0.1
+    build/pbrain-gobang64 data/net.bin
 
 ## License
 
