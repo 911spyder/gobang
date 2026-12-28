@@ -15,21 +15,26 @@ enum Bound : uint8_t { NONE, UPPER, LOWER, EXACT };
 // Larger than any score, but still fits an int16_t.
 constexpr int INF = 32000;
 constexpr int MAX_MOVES = MAX_SIZE * MAX_SIZE;
-// How many candidates are considered. Narrower inner nodes make the search deeper; 12 beat 8, 18,
-// 30 and 50 in matches. See careful_ for the others.
+// How many candidates are considered. Narrower inner nodes make the search deeper; 16 beat 12
+// in matches. See careful_ for the others.
 constexpr int ROOT_WIDTH = 60;
-constexpr int NODE_WIDTH = 12;
+constexpr int NODE_WIDTH = 16;
 // Pruning settings, found by matches. Scores are in units of EVAL_SCALE.
 // Larger: late moves are searched more deeply.
 constexpr double REDUCTION_DIVISOR = 2.0;
 // Moves that make or prevent a threat are searched one ply less deeply from this one on.
 constexpr int LATE_THREAT = 4;
+// The same for replies to an open-four threat.
+constexpr int LATE_DEFENCE = 3;
 // Up to LATE_MOVE_DEPTH, quiet moves after the first BASE + depth^2 / 2 are skipped.
 constexpr int LATE_MOVE_BASE = 6;
 constexpr int LATE_MOVE_DEPTH = 8;
 // Up to AHEAD_DEPTH, a lead of MARGIN * depth over beta ends the search of a node.
 constexpr int AHEAD_MARGIN = 800;  // per ply of remaining depth
 constexpr int AHEAD_DEPTH = 6;
+// The same for being behind alpha.
+constexpr int BEHIND_MARGIN = 1000;
+constexpr int BEHIND_DEPTH = 5;
 // Budget for finding a win by fours at the end of a line.
 constexpr uint64_t LEAF_VCF_NODES = 200;
 
@@ -87,7 +92,9 @@ int Searcher::generate(const Board& b, Move* moves, Cell ttMove, int ply) const 
     if (b.count(them, C_OPEN_FOUR)) {
         // All other moves lose to an open four.
         b.forEachDefence(add);
-    } else {
+    }
+    // At the root we have to play something, even if every move loses.
+    if (!b.count(them, C_OPEN_FOUR) || (ply == 0 && n == 0)) {
         for (Cell c : b.cells())
             // Moves far from all stones are hardly ever good.
             if (b.empty(c) && (b.nearStone(c) || c == ttMove)) add(c);
@@ -139,6 +146,8 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
         // can block only one: we win with our second move from here.
         return SCORE_MATE - ply - 3;
     }
+    // The end of the line, but the opponent threatens an open four, so we look at the defences.
+    bool extended = false;
     // Step 2: the end of the line. Return the static score unless something is going on.
     if (depth <= 0) {
         depth = 0;
@@ -149,7 +158,7 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
         bool haveFour = b.count(us, C_FOUR) || b.count(us, C_FOUR_THREE);
         if (!threatened && (score >= beta || !haveFour)) return score;
         // The score means little under an open-four threat: search the defences.
-        if (threatened) depth = 1;
+        if (threatened) depth = 1, extended = true;
     }
 
     // No win faster than 5 plies exists from here.
@@ -197,10 +206,18 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
         int eval = staticScore(b, needed - 1, needed);
         if (eval >= needed) return eval;
     }
+    if (narrow && !defending && depth <= BEHIND_DEPTH && !b.count(us, C_FOUR) && !b.count(us, C_FOUR_THREE)) {
+        // So far behind, and without a four to play, that we are not expected to catch up.
+        int needed = alpha - BEHIND_MARGIN * depth;
+        int eval = staticScore(b, needed, needed + 1);
+        if (eval <= needed) return eval;
+    }
 
     Move* moves = &moves_[size_t(ply) * MAX_MOVES];
     // Step 5: search the moves.
     int n = generate(b, moves, ttMove, ply);
+    // Nothing stops the open four: they make it, we block one end, and they win at the other.
+    if (n == 0) return -(SCORE_MATE - ply - 4);
     int width = ply == 0 ? ROOT_WIDTH : NODE_WIDTH;
     int best = -INF, originalAlpha = alpha;
     Cell bestMove = NO_CELL;
@@ -212,13 +229,20 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
             if (i == width) sortMoves(moves + i, moves + n, moves + n);
         }
         Cell c = moves[i].cell;
-        // Neither makes nor prevents an immediate threat.
+        // Neither makes a threat nor prevents one stronger than an open three. Most cells near the
+        // stones prevent some three, so counting those as threats would exempt nearly every move
+        // from pruning.
         bool quiet = !defending && b.cellClass(us, c) < C_OPEN_THREE &&
-                     b.cellClass(them, c) < C_OPEN_THREE;
+                     b.cellClass(them, c) < C_DOUBLE_THREE;
         // Late quiet moves near the leaves are not worth a look. They are only skipped once
         // some move is known not to lose.
         if (narrow && quiet && i > 0 && best > -SCORE_MATE_BOUND && depth <= LATE_MOVE_DEPTH &&
             i >= LATE_MOVE_BASE + depth * depth / 2)
+            continue;
+        // A four that leaves the open-four threat standing only delays matters. At the end of the
+        // line, chains of such fours would take most of the time.
+        if (extended && i > 0 && best > -SCORE_MATE_BOUND && b.cellClass(us, c) >= C_FOUR &&
+            !b.stops(c, b.find(them, C_OPEN_FOUR)))
             continue;
         b.play(c);
         int score;
@@ -236,8 +260,9 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
                 reduction = int(0.5 + std::log(depth) * std::log(i + 1) / REDUCTION_DIVISOR) + narrow;
                 reduction = std::min(reduction, depth - 1);
             } else if (depth >= 3 && !quiet && !defending && i >= LATE_THREAT) {
-                // Most positions offer many pointless threats. When defending, however, every
-                // reply matters and none is reduced.
+                // Most positions offer many pointless threats.
+                reduction = 1;
+            } else if (depth >= 3 && defending && i >= LATE_DEFENCE) {
                 reduction = 1;
             }
             if (ply > 0 && i >= width) reduction = 0;

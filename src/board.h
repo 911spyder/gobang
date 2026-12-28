@@ -98,18 +98,38 @@ public:
     // First empty cell of this class (C_OPEN_THREE or stronger), or NO_CELL.
     Cell find(Color color, CellClass k) const;
 
-    // When the opponent has an open-four cell and nobody can complete five,
-    // visits every move that might not lose at once: we must play a four, or
-    // change what that cell sees, else it stays winning.
+    // If the side to move played c, would the opponent's open four at `threat` be gone?
+    bool stops(Cell c, Cell threat) const;
+
+    // When the opponent has an open-four cell and nobody can complete five, visits every move that
+    // might not lose at once, row by row; possibly none. We must play a four, or take away every
+    // open four being threatened. An open three can usually be stopped at two to four cells only,
+    // so leaving out the rest saves a search most of its work.
     template <class Visit>
     void forEachDefence(Visit visit) const {
+        uint64_t moves[WORDS] = {};
+        auto mark = [&](Cell c) { moves[c / 64] |= uint64_t(1) << (c % 64); };
+        forEachThreat(side_, [&](Cell c) {
+            if (cellClass(side_, c) >= C_FOUR) mark(c);
+        });
+        // What stops all threats stops this one, so it is enough to try the cells it sees.
         Cell threat = find(~side_, C_OPEN_FOUR);
-        for (Cell c : cells_) {
-            if (!empty(c)) continue;
-            int dx = std::abs(cellX(c) - cellX(threat)), dy = std::abs(cellY(c) - cellY(threat));
-            bool sees = std::max(dx, dy) <= LINE_REACH && (dx == 0 || dy == 0 || dx == dy);
-            if (sees || cellClass(side_, c) >= C_FOUR) visit(c);
-        }
+        auto stopsAll = [&](Cell c) {
+            for (int w = 0; w < WORDS; ++w)
+                for (uint64_t bits = threats_[~side_][w]; bits; bits &= bits - 1) {
+                    Cell t = Cell(w * 64 + std::countr_zero(bits));
+                    if (cellClass(~side_, t) == C_OPEN_FOUR && !stops(c, t)) return false;
+                }
+            return true;
+        };
+        if (stopsAll(threat)) mark(threat);
+        for (int d : DIRS)
+            for (int k = -LINE_REACH; k <= LINE_REACH; ++k) {
+                Cell c = Cell(threat + k * d);
+                if (k != 0 && empty(c) && stopsAll(c)) mark(c);
+            }
+        for (int w = 0; w < WORDS; ++w)
+            for (uint64_t bits = moves[w]; bits; bits &= bits - 1) visit(Cell(w * 64 + std::countr_zero(bits)));
     }
 
 private:

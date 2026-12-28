@@ -50,6 +50,25 @@ Board::Board(int size, Rule rule) : size_(size), rule_(rule), tables_(&PatternTa
 }
 
 // The bitset holds all cells from C_OPEN_THREE up, so the exact class is checked here.
+// Looks up what the threat's cell would see, without playing the move.
+bool Board::stops(Cell c, Cell threat) const {
+    if (c == threat) return true;
+    int dx = cellX(c) - cellX(threat), dy = cellY(c) - cellY(threat);
+    if (std::max(std::abs(dx), std::abs(dy)) > LINE_REACH) return false;
+    // The direction, numbered as in DIRS, and how far along it.
+    int dir, offset = dy ? dy : dx;
+    if (dy == 0) dir = 0;
+    else if (dx == 0) dir = 1;
+    else if (dx == dy) dir = 2;
+    else if (dx == -dy) dir = 3;
+    else return false;
+    Color them = ~side_;
+    uint8_t line = tables_->line[key_[threat][dir] ^ uint32_t(side_ + 1) << keyShift(offset)];
+    int shift = 4 * dir;
+    int pattern = them == BLACK ? line & 15 : line >> 4;
+    return tables_->cellClass[(packed_[them][threat] & ~(15 << shift)) | pattern << shift] != C_OPEN_FOUR;
+}
+
 Cell Board::find(Color color, CellClass k) const {
     assert(k >= C_OPEN_THREE);
     for (int w = 0; w < WORDS; ++w)

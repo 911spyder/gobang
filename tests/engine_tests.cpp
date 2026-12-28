@@ -194,7 +194,8 @@ static void testSolverProofs(Rule rule) {
                 } else {
                     std::vector<Cell> replies;
                     if (game.count(us, C_OPEN_FOUR)) game.forEachDefence([&](Cell c) { replies.push_back(c); });
-                    else for (Cell c : game.cells()) if (game.empty(c)) replies.push_back(c);
+                    if (replies.empty())
+                        for (Cell c : game.cells()) if (game.empty(c)) replies.push_back(c);
                     reply = replies[rng() % replies.size()];
                 }
                 CHECK(!makesFive(game, reply, ~us));
@@ -205,6 +206,38 @@ static void testSolverProofs(Rule rule) {
     }
     std::printf("solver proofs checked: %d by fours, %d by threats\n", wins[0], wins[1]);
     CHECK(wins[0] >= 10 && wins[1] >= 30);
+}
+
+// forEachDefence() must leave out exactly the moves that lose to an open four already threatened.
+static void testDefences(Rule rule) {
+    std::mt19937 rng(11);
+    int positions = 0, none = 0;
+    for (int trial = 0; trial < 60000; ++trial) {
+        Board b(15, rule);
+        for (int stones = 0; stones < 8 + trial % 16;) {
+            Cell c = toCell(int(rng() % 8), int(rng() % 8));
+            if (b.empty(c)) b.play(c), ++stones;
+        }
+        Color us = b.sideToMove(), them = ~us;
+        if (b.count(us, C_FIVE) || b.count(them, C_FIVE) || !b.count(them, C_OPEN_FOUR)) continue;
+        std::vector<Cell> threats, visited, expected;
+        for (Cell c : b.cells())
+            if (b.empty(c) && b.cellClass(them, c) == C_OPEN_FOUR) threats.push_back(c);
+        b.forEachDefence([&](Cell c) { visited.push_back(c); });
+        for (Cell c : b.cells()) {
+            if (!b.empty(c)) continue;
+            bool four = b.cellClass(us, c) >= C_FOUR, stopped = true;
+            b.play(c);
+            for (Cell t : threats) stopped &= !b.empty(t) || b.cellClass(them, t) != C_OPEN_FOUR;
+            b.undo();
+            if (four || stopped) expected.push_back(c);
+        }
+        CHECK(visited == expected);
+        ++positions;
+        none += expected.empty();
+    }
+    std::printf("defences checked in %d positions, %d of them without any\n", positions, none);
+    CHECK(positions > 1000 && none > 10);
 }
 
 static void testLimits() {
@@ -272,6 +305,7 @@ int main(int argc, char** argv) {
         for (int size : {5, 15, 20})
             for (Rule rule : {Rule::Freestyle, Rule::Standard}) testIncremental(size, rule);
         testRules();
+        for (Rule rule : {Rule::Freestyle, Rule::Standard}) testDefences(rule);
         testTactics();
         testLimits();
         testNet();
