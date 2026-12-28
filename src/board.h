@@ -62,6 +62,8 @@ public:
     void play(Cell c) { put(c, side_); }  // side to move plays
     void put(Cell c, Color color);        // the other colour moves next
     void undo();                          // side to move becomes the undone colour
+    // All stones, in the order they were placed.
+    const std::vector<Cell>& moves() const { return history_; }
     Cell lastMove() const { return history_.empty() ? NO_CELL : history_.back(); }
 
     // The following describe an empty cell, supposing `color` played there.
@@ -70,6 +72,8 @@ public:
     }
     int cellValue(Color color, Cell c) const { return tables_->cellValue[packed_[color][c]]; }
     int combo(Color color, Cell c) const { return tables_->combo[packed_[color][c]]; }
+    // What the cell sees in direction DIRS[dir], see patterns.h.
+    uint32_t lineKey(Cell c, int dir) const { return key_[c][dir]; }
     // Is there a stone within two cells, diagonals included?
     bool nearStone(Cell c) const { return near_[c] != 0; }
 

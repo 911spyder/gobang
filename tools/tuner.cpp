@@ -2,17 +2,23 @@
 //
 //   tuner generate freestyle|standard SIZE SECONDS THREADS NODES SEED [OPENINGS] >> games.txt
 //   tuner fit freestyle|standard THREADS OUTPUT.inc games.txt...
+//   tuner score NET SIZE positions.bin
+//   tuner export freestyle|standard SIZE OUTPUT-PREFIX games.txt...
 //
 // OPENINGS is a file as printed by tools/make_openings.py. Balanced openings matter here too:
 // random ones are mostly decided from the start, and teach little about positions that are not.
 //
-// Game lines: rule size opening-length result(1, 0.5 or 0 for the first player) x,y ...
+// Game lines: rule size opening-length result(1, 0.5 or 0 for the first player) x,y ... | score ...
+// A move marked with * was random, so the final result says nothing about the positions before it.
+// The scores are those of the search, for the side to move, one per position from the end of the
+// opening on; older files lack them. "export" turns games into input for tools/train_net.py.
 #include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <mutex>
 #include <random>
 #include <sstream>
@@ -40,6 +46,8 @@ void parallel(int threads, Work work) {
 }
 
 // ---------------------------------------------------------------- generate
+
+constexpr int RANDOM_MOVE_EVERY = 20;
 
 // Stones scattered near the centre; false if the position is already tactical.
 bool randomOpening(Board& b, std::mt19937_64& rng) {
@@ -70,6 +78,16 @@ std::vector<std::vector<Cell>> readOpenings(const std::string& file, int size) {
     return result;
 }
 
+// An empty cell near a stone that does not matter tactically, or NO_CELL.
+Cell randomQuietMove(const Board& b, std::mt19937_64& rng) {
+    std::vector<Cell> cells;
+    for (Cell c : b.cells())
+        if (b.empty(c) && b.nearStone(c)) cells.push_back(c);
+    Color us = b.sideToMove();
+    bool tactical = b.count(~us, C_FIVE) || b.count(~us, C_OPEN_FOUR) || cells.empty();
+    return tactical ? NO_CELL : cells[rng() % cells.size()];
+}
+
 int generate(const std::string& ruleName, int size, double seconds, int threads, uint64_t nodes, uint64_t seed,
              const std::string& openingsFile) {
     Rule rule;
@@ -98,22 +116,33 @@ int generate(const std::string& ruleName, int size, double seconds, int threads,
             while (opening.stones()) moves.insert(moves.begin(), opening.lastMove()), opening.undo();
             searcher.clear();
             double result = 0.5;
+            std::vector<int> scores;
+            std::vector<bool> random(moves.size());
             while (!b.full()) {
                 Limits limits;
                 limits.softMs = limits.hardMs = 1000000;
                 // Varied, so that games from the same opening differ.
                 limits.maxNodes = nodes / 2 + rng() % (nodes + 1);
                 SearchResult r = searcher.search(b, limits);
+                scores.push_back(r.score);
                 if (r.score >= SCORE_MATE_BOUND) {  // wins are proven, so stop here
                     result = b.sideToMove() == BLACK;
                     break;
                 }
-                b.play(r.move);
-                moves.push_back(r.move);
+                // The evaluation is mostly asked about positions that good play avoids, so some
+                // of those have to occur in the games.
+                Cell move = rng() % RANDOM_MOVE_EVERY ? NO_CELL : randomQuietMove(b, rng);
+                random.push_back(move != NO_CELL);
+                if (move == NO_CELL) move = r.move;
+                b.play(move);
+                moves.push_back(move);
             }
             std::ostringstream line;
             line << ruleName << ' ' << size << ' ' << openingLength << ' ' << result;
-            for (Cell c : moves) line << ' ' << cellX(c) << ',' << cellY(c);
+            for (size_t i = 0; i < moves.size(); ++i)
+                line << ' ' << cellX(moves[i]) << ',' << cellY(moves[i]) << (random[i] ? "*" : "");
+            line << " |";
+            for (int score : scores) line << ' ' << score;
             std::lock_guard lock(mutex);
             std::cout << line.str() << '\n';
         }
@@ -318,6 +347,87 @@ int fit(const std::string& ruleName, int threads, const std::string& output, con
     return out ? 0 : 1;
 }
 
+// ------------------------------------------------------------------ export
+
+// One position, as read by tools/train_net.py; followed by size * size cells, row by row:
+// 0 empty, 1 side to move, 2 opponent.
+struct Record {
+    int16_t eval;   // static evaluation
+    int16_t score;  // of the search
+    float result;   // for the side to move; -1 if unknown
+};
+
+int exportPositions(const std::string& ruleName, int size, const std::string& prefix,
+                    const std::vector<std::string>& files) {
+    Rule rule;
+    if (!parseRule(ruleName, rule)) return 2;
+    std::ofstream out[2] = {std::ofstream(prefix + "-train.bin", std::ios::binary),
+                            std::ofstream(prefix + "-held.bin", std::ios::binary)};
+    size_t written[2] = {};
+    std::hash<std::string> hash;
+    for (const auto& file : files) {
+        std::ifstream in(file);
+        if (!in) return std::fprintf(stderr, "cannot read %s\n", file.c_str()), 1;
+        std::string line, name, word;
+        while (std::getline(in, line)) {
+            std::istringstream words(line);
+            int gameSize, opening, score;
+            double result;
+            if (!(words >> name >> gameSize >> opening >> result) || name != ruleName || gameSize != size) continue;
+            std::vector<Cell> moves;
+            std::string key;
+            size_t resultFrom = 0;  // the first position whose result was not spoilt by a random move
+            while (words >> word && word != "|") {
+                int x, y;
+                if (std::sscanf(word.c_str(), "%d,%d", &x, &y) != 2) break;
+                if (int(moves.size()) < opening) key += word + ' ';
+                moves.push_back(toCell(x, y));
+                if (word.back() == '*') resultFrom = moves.size();
+            }
+            int held = hash(key) % 20 == 0;  // by opening, as in fit()
+            Board b(size, rule);
+            for (int i = 0; i < opening; ++i) b.play(moves[i]);
+            for (size_t i = opening; words >> score; ++i) {
+                Color us = b.sideToMove();
+                bool quiet = !b.count(us, C_FIVE) && !b.count(~us, C_FIVE) && !b.count(us, C_OPEN_FOUR) &&
+                             !b.count(~us, C_OPEN_FOUR);
+                if (quiet) {
+                    Record record{int16_t(evaluate(b)), int16_t(score),
+                                  i < resultFrom ? -1.f : float(us == BLACK ? result : 1 - result)};
+                    out[held].write(reinterpret_cast<const char*>(&record), sizeof record);
+                    for (Cell c : b.cells()) out[held].put(char(b.empty(c) ? 0 : b.state(c) == us + 1 ? 1 : 2));
+                    ++written[held];
+                }
+                if (i < moves.size()) b.play(moves[i]);
+            }
+        }
+    }
+    std::printf("%zu training and %zu held-out positions\n", written[0], written[1]);
+    return out[0].flush() && out[1].flush() ? 0 : 1;
+}
+
+// Prints the engine's network score for the first positions of an exported file, to compare with
+// what the trainer computes.
+int scorePositions(const std::string& netFile, int size, const std::string& file) {
+    auto net = std::make_unique<Net>();
+    auto state = std::make_unique<NetState>();
+    std::ifstream in(file, std::ios::binary);
+    if (!net->load(netFile) || !in) return std::fprintf(stderr, "cannot read the files\n"), 1;
+    state->setNet(net.get());
+    Record record;
+    std::vector<char> cells(size_t(size * size));
+    for (int n = 0; n < 2000 && in.read(reinterpret_cast<char*>(&record), sizeof record) &&
+                    in.read(cells.data(), std::streamsize(cells.size()));
+         ++n) {
+        Board b(size, Rule::Freestyle);
+        for (int i = 0; i < size * size; ++i)
+            if (cells[size_t(i)]) b.put(toCell(i % size, i / size), Color(cells[size_t(i)] - 1));
+        b.setSideToMove(BLACK);
+        std::printf("%d\n", state->evaluate(b));
+    }
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -326,6 +436,8 @@ int main(int argc, char** argv) {
         return generate(a[1], std::stoi(a[2]), std::stod(a[3]), std::stoi(a[4]), std::stoull(a[5]), std::stoull(a[6]),
                         a.size() == 8 ? a[7] : "");
     if (a.size() >= 5 && a[0] == "fit") return fit(a[1], std::stoi(a[2]), a[3], {a.begin() + 4, a.end()});
+    if (a.size() == 4 && a[0] == "score") return scorePositions(a[1], std::stoi(a[2]), a[3]);
+    if (a.size() >= 5 && a[0] == "export") return exportPositions(a[1], std::stoi(a[2]), a[3], {a.begin() + 4, a.end()});
     std::fprintf(stderr, "usage: see the top of tools/tuner.cpp\n");
     return 2;
 }

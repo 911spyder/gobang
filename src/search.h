@@ -15,6 +15,8 @@
 #include <memory>
 #include <string>
 
+#include "eval.h"
+#include "net.h"
 #include "threats.h"
 
 constexpr int SCORE_MATE = 30000;
@@ -44,6 +46,9 @@ class Searcher {
 public:
     // Takes effect at the next search; at most this many bytes are used.
     void setHashBytes(size_t bytes);
+    // Use this network for freestyle games on 15x15 boards, which it is trained for. The caller
+    // keeps it alive.
+    void setNet(const Net* net) { net_ = net; }
     void clear();  // forget everything, e.g. for a new game or rule
     SearchResult search(const Board& position, const Limits& limits);
 
@@ -75,6 +80,7 @@ private:
     int negamax(Board& b, int alpha, int beta, int depth, int ply);
     // Fills `moves` with the candidates, best first.
     int generate(const Board& b, Move* moves, Cell ttMove, int ply) const;
+    int staticScore(const Board& b) { return netState_.active() ? netState_.evaluate(b) : evaluate(b); }
     // Has the time or node limit been reached? Checks the clock only now and then.
     bool outOfBudget();
 
@@ -90,6 +96,8 @@ private:
     uint64_t nodes_ = 0;
     uint64_t nextClockCheck_ = 0;
     ThreatSolver solver_;
+    const Net* net_ = nullptr;
+    NetState netState_;
     // Set when the budget is used up. From then on all scores are meaningless and discarded.
     bool stopped_ = false;
     int refuted_[BOARD_CELLS] = {};  // scores of root moves proven to lose, else 0

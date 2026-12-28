@@ -1,7 +1,9 @@
 #include <cstdio>
+#include <memory>
 #include <random>
 #include <string>
 
+#include "eval.h"
 #include "search.h"
 
 static int failures = 0;
@@ -215,6 +217,44 @@ static void testLimits() {
 }
 
 // Without arguments runs everything; otherwise only the named part.
+// The network's running totals must not depend on how a position was reached.
+static void testNet() {
+    std::mt19937 rng(5);
+    auto net = std::make_unique<Net>();
+    auto number = [&] { return float(int(rng() % 2001) - 1000) / 1000; };
+    std::vector<uint8_t> halves;
+    int count = 1 << KEY_BITS / 2;
+    for (int i = 0; i < count; ++i)
+        for (int k = 0; k < LINE_REACH; ++k) halves.push_back(uint8_t(i >> 2 * k & 3));
+    net->numberHalves(halves);
+    net->table.resize(size_t(count * (count + 1) / 2));
+    for (auto& row : net->table) for (int16_t& x : row.v) x = int16_t(300 * number());
+    for (auto& w : net->weight1) for (float& x : w) x = number() / 4;
+    for (auto& w : net->weight2) for (float& x : w) x = number() / 4;
+    for (float& x : net->weight3) x = number() / 4;
+    for (float& x : net->bias1) x = number();
+    for (float& x : net->bias2) x = number();
+    net->bias3 = 0;
+    auto running = std::make_unique<NetState>(), fresh = std::make_unique<NetState>();
+    running->setNet(net.get());
+    int different = 0;
+    for (int size : {15, 20}) {
+        Board b(size, Rule::Freestyle);
+        for (int step = 0; step < 600; ++step) {
+            for (int n = int(rng() % 4); n && b.stones(); --n) b.undo();
+            for (int n = int(rng() % 5); n && b.stones() < 90; --n) {
+                Cell c = b.cells()[rng() % b.cells().size()];
+                if (b.empty(c)) b.play(c);
+            }
+            fresh->setNet(net.get());
+            int score = running->evaluate(b);
+            CHECK(score == fresh->evaluate(b));
+            different += score != evaluate(b);
+        }
+    }
+    CHECK(different > 1000);
+}
+
 int main(int argc, char** argv) {
     std::string part = argc > 1 ? argv[1] : "";
     if (part.empty() || part == "proofs-freestyle") testSolverProofs(Rule::Freestyle);
@@ -225,6 +265,7 @@ int main(int argc, char** argv) {
         testRules();
         testTactics();
         testLimits();
+        testNet();
     }
     std::printf(failures ? "%d checks failed\n" : "all engine tests passed\n", failures);
     return failures != 0;

@@ -20,6 +20,8 @@ class Protocol {
 public:
     Protocol(std::istream& in, std::ostream& out) : in_(in), out_(out) {}
     void run();
+    // See Searcher::setNet().
+    void setNet(const Net* net) { searcher_.setNet(net); }
 
 private:
     bool handle(const std::string& line);  // false: quit

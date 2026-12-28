@@ -15,7 +15,7 @@ else()
   add_compile_options(-Wall -Wextra)
 endif()
 
-add_library(engine STATIC src/patterns.cpp src/board.cpp src/eval.cpp src/search.cpp src/threats.cpp)
+add_library(engine STATIC src/patterns.cpp src/board.cpp src/eval.cpp src/net.cpp src/search.cpp src/threats.cpp)
 target_include_directories(engine PUBLIC src)
 
 # Gomocup requires the "pbrain-" prefix, and "64" in the name of x64 builds.
