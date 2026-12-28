@@ -42,7 +42,7 @@ bool Protocol::handle(const std::string& line) {
 
     if (command == "END") return false;
     if (command == "ABOUT") {
-        reply("name=\"Gobang\", version=\"0.5\"");
+        reply("name=\"Gobang\", version=\"0.6\"");
     } else if (command == "START") {
         int size = 0;
         std::istringstream(args) >> size;
