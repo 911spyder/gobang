@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 300" width="860" height="300" role="img">
+<title>Three ways to make two threats with one move</title>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2b2b2b"/></marker></defs>
+<rect width="860" height="300" rx="10" fill="#fbf8f1"/>
+<text x="24" y="34.0" font-size="18" fill="#2b2b2b" text-anchor="start" font-weight="bold" font-family="Helvetica,Arial,sans-serif">One move, two threats: black plays the marked cell</text>
+<rect x="62" y="54" width="182" height="156" rx="4" fill="#e9cb93" stroke="#8a6a35" stroke-width="1.5" />
+<line x1="75.0" y1="54" x2="75.0" y2="210" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="101.0" y1="54" x2="101.0" y2="210" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="127.0" y1="54" x2="127.0" y2="210" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="153.0" y1="54" x2="153.0" y2="210" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="179.0" y1="54" x2="179.0" y2="210" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="205.0" y1="54" x2="205.0" y2="210" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="231.0" y1="54" x2="231.0" y2="210" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="62" y1="67.0" x2="244" y2="67.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="62" y1="93.0" x2="244" y2="93.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="62" y1="119.0" x2="244" y2="119.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="62" y1="145.0" x2="244" y2="145.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="62" y1="171.0" x2="244" y2="171.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="62" y1="197.0" x2="244" y2="197.0" stroke="#8a6a35" stroke-width="0.8" />
+<circle cx="153.0" cy="171.0" r="11.18" fill="#222" stroke="#444" stroke-width="1" />
+<circle cx="179.0" cy="171.0" r="11.18" fill="#222" stroke="#444" stroke-width="1" />
+<circle cx="205.0" cy="119.0" r="11.18" fill="#222" stroke="#444" stroke-width="1" />
+<circle cx="205.0" cy="145.0" r="11.18" fill="#222" stroke="#444" stroke-width="1" />
+<circle cx="205.0" cy="171.0" r="9.88" fill="#fbf8f1" stroke="#b7791f" stroke-width="2.5" />
+<text x="205.0" y="175.5" font-size="13" fill="#b7791f" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">?</text>
+<text x="153" y="236.0" font-size="16" fill="#b7791f" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">Double three</text>
+<text x="153" y="257.0" font-size="12.5" fill="#6b665c" text-anchor="middle" font-weight="normal" font-family="Helvetica,Arial,sans-serif">Strong, but not yet decided:</text>
+<text x="153" y="273.2" font-size="12.5" fill="#6b665c" text-anchor="middle" font-weight="normal" font-family="Helvetica,Arial,sans-serif">a four of the opponent&#x27;s own can interrupt it</text>
+<rect x="342" y="54" width="182" height="156" rx="4" fill="#e9cb93" stroke="#8a6a35" stroke-width="1.5" />
+<line x1="355.0" y1="54" x2="355.0" y2="210" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="381.0" y1="54" x2="381.0" y2="210" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="407.0" y1="54" x2="407.0" y2="210" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="433.0" y1="54" x2="433.0" y2="210" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="459.0" y1="54" x2="459.0" y2="210" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="485.0" y1="54" x2="485.0" y2="210" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="511.0" y1="54" x2="511.0" y2="210" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="342" y1="67.0" x2="524" y2="67.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="342" y1="93.0" x2="524" y2="93.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="342" y1="119.0" x2="524" y2="119.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="342" y1="145.0" x2="524" y2="145.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="342" y1="171.0" x2="524" y2="171.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="342" y1="197.0" x2="524" y2="197.0" stroke="#8a6a35" stroke-width="0.8" />
+<circle cx="407.0" cy="171.0" r="11.18" fill="#222" stroke="#444" stroke-width="1" />
+<circle cx="433.0" cy="171.0" r="11.18" fill="#222" stroke="#444" stroke-width="1" />
+<circle cx="459.0" cy="171.0" r="11.18" fill="#222" stroke="#444" stroke-width="1" />
+<circle cx="485.0" cy="119.0" r="11.18" fill="#222" stroke="#444" stroke-width="1" />
+<circle cx="485.0" cy="145.0" r="11.18" fill="#222" stroke="#444" stroke-width="1" />
+<circle cx="381.0" cy="171.0" r="11.18" fill="#fdfdfd" stroke="#444" stroke-width="1" />
+<circle cx="485.0" cy="171.0" r="9.88" fill="#fbf8f1" stroke="#b7791f" stroke-width="2.5" />
+<text x="485.0" y="175.5" font-size="13" fill="#b7791f" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">?</text>
+<text x="433" y="236.0" font-size="16" fill="#b7791f" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">Four and three</text>
+<text x="433" y="257.0" font-size="12.5" fill="#6b665c" text-anchor="middle" font-weight="normal" font-family="Helvetica,Arial,sans-serif">Usually wins: once the four is blocked,</text>
+<text x="433" y="273.2" font-size="12.5" fill="#6b665c" text-anchor="middle" font-weight="normal" font-family="Helvetica,Arial,sans-serif">the three becomes an open four</text>
+<rect x="622" y="54" width="182" height="156" rx="4" fill="#e9cb93" stroke="#8a6a35" stroke-width="1.5" />
+<line x1="635.0" y1="54" x2="635.0" y2="210" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="661.0" y1="54" x2="661.0" y2="210" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="687.0" y1="54" x2="687.0" y2="210" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="713.0" y1="54" x2="713.0" y2="210" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="739.0" y1="54" x2="739.0" y2="210" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="765.0" y1="54" x2="765.0" y2="210" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="791.0" y1="54" x2="791.0" y2="210" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="622" y1="67.0" x2="804" y2="67.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="622" y1="93.0" x2="804" y2="93.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="622" y1="119.0" x2="804" y2="119.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="622" y1="145.0" x2="804" y2="145.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="622" y1="171.0" x2="804" y2="171.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="622" y1="197.0" x2="804" y2="197.0" stroke="#8a6a35" stroke-width="0.8" />
+<circle cx="687.0" cy="171.0" r="11.18" fill="#222" stroke="#444" stroke-width="1" />
+<circle cx="713.0" cy="171.0" r="11.18" fill="#222" stroke="#444" stroke-width="1" />
+<circle cx="739.0" cy="171.0" r="11.18" fill="#222" stroke="#444" stroke-width="1" />
+<circle cx="765.0" cy="93.0" r="11.18" fill="#222" stroke="#444" stroke-width="1" />
+<circle cx="765.0" cy="119.0" r="11.18" fill="#222" stroke="#444" stroke-width="1" />
+<circle cx="765.0" cy="145.0" r="11.18" fill="#222" stroke="#444" stroke-width="1" />
+<circle cx="661.0" cy="171.0" r="11.18" fill="#fdfdfd" stroke="#444" stroke-width="1" />
+<circle cx="765.0" cy="67.0" r="11.18" fill="#fdfdfd" stroke="#444" stroke-width="1" />
+<circle cx="765.0" cy="171.0" r="9.88" fill="#fbf8f1" stroke="#c0392b" stroke-width="2.5" />
+<text x="765.0" y="175.5" font-size="13" fill="#c0392b" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">?</text>
+<text x="713" y="236.0" font-size="16" fill="#c0392b" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">Double four</text>
+<text x="713" y="257.0" font-size="12.5" fill="#6b665c" text-anchor="middle" font-weight="normal" font-family="Helvetica,Arial,sans-serif">Two cells complete five:</text>
+<text x="713" y="273.2" font-size="12.5" fill="#6b665c" text-anchor="middle" font-weight="normal" font-family="Helvetica,Arial,sans-serif">as good as an open four</text>
+</svg>

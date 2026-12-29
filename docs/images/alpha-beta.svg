@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 380" width="860" height="380" role="img">
+<title>Alpha-beta search on a small tree</title>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2b2b2b"/></marker></defs>
+<rect width="860" height="380" rx="10" fill="#fbf8f1"/>
+<text x="24" y="34.0" font-size="18" fill="#2b2b2b" text-anchor="start" font-weight="bold" font-family="Helvetica,Arial,sans-serif">Why most positions need not be looked at</text>
+<text x="24" y="58.0" font-size="13" fill="#6b665c" text-anchor="start" font-weight="normal" font-family="Helvetica,Arial,sans-serif">We choose the largest number, the opponent then the smallest.</text>
+<line x1="430" y1="122" x2="150" y2="188" stroke="#6b665c" stroke-width="1.5" />
+<line x1="150" y1="232" x2="74" y2="288" stroke="#6b665c" stroke-width="1.5" />
+<rect x="52" y="288" width="44" height="34" rx="6" fill="#fff" stroke="#1f5fa8" stroke-width="1.5" />
+<text x="74" y="311.0" font-size="16" fill="#2b2b2b" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">3</text>
+<line x1="150" y1="232" x2="150" y2="288" stroke="#6b665c" stroke-width="1.5" />
+<rect x="128" y="288" width="44" height="34" rx="6" fill="#fff" stroke="#1f5fa8" stroke-width="1.5" />
+<text x="150" y="311.0" font-size="16" fill="#2b2b2b" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">5</text>
+<line x1="150" y1="232" x2="226" y2="288" stroke="#6b665c" stroke-width="1.5" />
+<rect x="204" y="288" width="44" height="34" rx="6" fill="#fff" stroke="#1f5fa8" stroke-width="1.5" />
+<text x="226" y="311.0" font-size="16" fill="#2b2b2b" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">4</text>
+<rect x="94" y="188" width="112" height="44" rx="6" fill="#fff" stroke="#c0392b" stroke-width="1.5" />
+<text x="150" y="216.0" font-size="17" fill="#2b2b2b" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">A: 3</text>
+<line x1="430" y1="122" x2="430" y2="188" stroke="#6b665c" stroke-width="1.5" />
+<line x1="430" y1="232" x2="354" y2="288" stroke="#6b665c" stroke-width="1.5" />
+<rect x="332" y="288" width="44" height="34" rx="6" fill="#fff" stroke="#1f5fa8" stroke-width="1.5" />
+<text x="354" y="311.0" font-size="16" fill="#2b2b2b" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">2</text>
+<line x1="430" y1="232" x2="430" y2="288" stroke="#6b665c" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.5"/>
+<rect x="408" y="288" width="44" height="34" rx="6" fill="#eee9dd" stroke="#bbb3a2" stroke-width="1.5" stroke-dasharray="4 4"/>
+<text x="430" y="311.0" font-size="16" fill="#a59d8c" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">?</text>
+<line x1="430" y1="232" x2="506" y2="288" stroke="#6b665c" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.5"/>
+<rect x="484" y="288" width="44" height="34" rx="6" fill="#eee9dd" stroke="#bbb3a2" stroke-width="1.5" stroke-dasharray="4 4"/>
+<text x="506" y="311.0" font-size="16" fill="#a59d8c" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">?</text>
+<rect x="374" y="188" width="112" height="44" rx="6" fill="#fff" stroke="#c0392b" stroke-width="1.5" />
+<text x="430" y="216.0" font-size="17" fill="#2b2b2b" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">B: ≤ 2</text>
+<line x1="430" y1="122" x2="710" y2="188" stroke="#2e7d4f" stroke-width="4" />
+<line x1="710" y1="232" x2="634" y2="288" stroke="#6b665c" stroke-width="1.5" />
+<rect x="612" y="288" width="44" height="34" rx="6" fill="#fff" stroke="#1f5fa8" stroke-width="1.5" />
+<text x="634" y="311.0" font-size="16" fill="#2b2b2b" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">6</text>
+<line x1="710" y1="232" x2="710" y2="288" stroke="#6b665c" stroke-width="1.5" />
+<rect x="688" y="288" width="44" height="34" rx="6" fill="#fff" stroke="#1f5fa8" stroke-width="1.5" />
+<text x="710" y="311.0" font-size="16" fill="#2b2b2b" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">4</text>
+<line x1="710" y1="232" x2="786" y2="288" stroke="#6b665c" stroke-width="1.5" />
+<rect x="764" y="288" width="44" height="34" rx="6" fill="#fff" stroke="#1f5fa8" stroke-width="1.5" />
+<text x="786" y="311.0" font-size="16" fill="#2b2b2b" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">5</text>
+<rect x="654" y="188" width="112" height="44" rx="6" fill="#fff" stroke="#2e7d4f" stroke-width="1.5" />
+<text x="710" y="216.0" font-size="17" fill="#2b2b2b" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">C: 4</text>
+<rect x="350" y="78" width="160" height="44" rx="6" fill="#fff" stroke="#2e7d4f" stroke-width="1.5" />
+<text x="430" y="106.0" font-size="17" fill="#2b2b2b" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">Our move: 4</text>
+<text x="150" y="350.0" font-size="13" fill="#6b665c" text-anchor="middle" font-weight="normal" font-family="Helvetica,Arial,sans-serif">Looked at completely: worth 3</text>
+<text x="430" y="350.0" font-size="13" fill="#c0392b" text-anchor="middle" font-weight="normal" font-family="Helvetica,Arial,sans-serif">The first reply gives only 2. B can&#x27;t beat A</text>
+<text x="430" y="366.9" font-size="13" fill="#c0392b" text-anchor="middle" font-weight="normal" font-family="Helvetica,Arial,sans-serif">any more, so the other replies are skipped</text>
+<text x="710" y="350.0" font-size="13" fill="#2e7d4f" text-anchor="middle" font-weight="normal" font-family="Helvetica,Arial,sans-serif">Worth 4: the best move</text>
+</svg>

@@ -2,6 +2,8 @@
 
 A five-in-a-row engine for [Gomocup](https://gomocup.org). Supports freestyle and standard rules on boards up to 20x20.
 
+**New here? [How Gobang thinks](docs/README.md)** explains the engine with pictures, from the basic idea to the details.
+
     cmake -S . -B build && cmake --build build
     ctest --test-dir build --output-on-failure -j5
 

@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 470" width="860" height="470" role="img">
+<title>What a stone changes, and how a line is stored</title>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2b2b2b"/></marker></defs>
+<rect width="860" height="470" rx="10" fill="#fbf8f1"/>
+<text x="24" y="34.0" font-size="18" fill="#2b2b2b" text-anchor="start" font-weight="bold" font-family="Helvetica,Arial,sans-serif">A new stone is seen by at most 40 cells</text>
+<rect x="24" y="56" width="390" height="390" rx="4" fill="#e9cb93" stroke="#8a6a35" stroke-width="1.5" />
+<line x1="37.0" y1="69.0" x2="37.0" y2="433.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="63.0" y1="69.0" x2="63.0" y2="433.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="89.0" y1="69.0" x2="89.0" y2="433.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="115.0" y1="69.0" x2="115.0" y2="433.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="141.0" y1="69.0" x2="141.0" y2="433.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="167.0" y1="69.0" x2="167.0" y2="433.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="193.0" y1="69.0" x2="193.0" y2="433.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="219.0" y1="69.0" x2="219.0" y2="433.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="245.0" y1="69.0" x2="245.0" y2="433.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="271.0" y1="69.0" x2="271.0" y2="433.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="297.0" y1="69.0" x2="297.0" y2="433.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="323.0" y1="69.0" x2="323.0" y2="433.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="349.0" y1="69.0" x2="349.0" y2="433.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="375.0" y1="69.0" x2="375.0" y2="433.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="401.0" y1="69.0" x2="401.0" y2="433.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="37.0" y1="69.0" x2="401.0" y2="69.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="37.0" y1="95.0" x2="401.0" y2="95.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="37.0" y1="121.0" x2="401.0" y2="121.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="37.0" y1="147.0" x2="401.0" y2="147.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="37.0" y1="173.0" x2="401.0" y2="173.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="37.0" y1="199.0" x2="401.0" y2="199.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="37.0" y1="225.0" x2="401.0" y2="225.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="37.0" y1="251.0" x2="401.0" y2="251.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="37.0" y1="277.0" x2="401.0" y2="277.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="37.0" y1="303.0" x2="401.0" y2="303.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="37.0" y1="329.0" x2="401.0" y2="329.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="37.0" y1="355.0" x2="401.0" y2="355.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="37.0" y1="381.0" x2="401.0" y2="381.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="37.0" y1="407.0" x2="401.0" y2="407.0" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="37.0" y1="433.0" x2="401.0" y2="433.0" stroke="#8a6a35" stroke-width="0.8" />
+<circle cx="89.0" cy="251.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="115.0" cy="251.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="141.0" cy="251.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="167.0" cy="251.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="193.0" cy="251.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="245.0" cy="251.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="271.0" cy="251.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="297.0" cy="251.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="323.0" cy="251.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="349.0" cy="251.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="219.0" cy="121.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="219.0" cy="147.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="219.0" cy="173.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="219.0" cy="199.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="219.0" cy="225.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="219.0" cy="277.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="219.0" cy="303.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="219.0" cy="329.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="219.0" cy="355.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="219.0" cy="381.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="89.0" cy="121.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="115.0" cy="147.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="141.0" cy="173.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="167.0" cy="199.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="193.0" cy="225.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="245.0" cy="277.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="271.0" cy="303.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="297.0" cy="329.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="323.0" cy="355.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="349.0" cy="381.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="89.0" cy="381.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="115.0" cy="355.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="141.0" cy="329.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="167.0" cy="303.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="193.0" cy="277.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="245.0" cy="225.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="271.0" cy="199.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="297.0" cy="173.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="323.0" cy="147.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="349.0" cy="121.0" r="9.88" fill="#fbf8f1" stroke="#1f5fa8" stroke-width="2.5" />
+<circle cx="219.0" cy="251.0" r="11.18" fill="#222" stroke="#444" stroke-width="1" />
+<text x="446" y="76.0" font-size="15" fill="#2b2b2b" text-anchor="start" font-weight="bold" font-family="Helvetica,Arial,sans-serif">Each of them stores 4 lines like this one</text>
+<rect x="446" y="92" width="385" height="35" rx="4" fill="#e9cb93" stroke="#8a6a35" stroke-width="1.5" />
+<line x1="463.5" y1="92" x2="463.5" y2="127" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="498.5" y1="92" x2="498.5" y2="127" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="533.5" y1="92" x2="533.5" y2="127" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="568.5" y1="92" x2="568.5" y2="127" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="603.5" y1="92" x2="603.5" y2="127" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="638.5" y1="92" x2="638.5" y2="127" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="673.5" y1="92" x2="673.5" y2="127" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="708.5" y1="92" x2="708.5" y2="127" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="743.5" y1="92" x2="743.5" y2="127" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="778.5" y1="92" x2="778.5" y2="127" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="813.5" y1="92" x2="813.5" y2="127" stroke="#8a6a35" stroke-width="0.8" />
+<line x1="446" y1="109.5" x2="831" y2="109.5" stroke="#8a6a35" stroke-width="0.8" />
+<circle cx="568.5" cy="109.5" r="15.049999999999999" fill="#fdfdfd" stroke="#444" stroke-width="1" />
+<circle cx="603.5" cy="109.5" r="15.049999999999999" fill="#222" stroke="#444" stroke-width="1" />
+<circle cx="638.5" cy="109.5" r="13.3" fill="#fbf8f1" stroke="#b7791f" stroke-width="2.5" />
+<circle cx="673.5" cy="109.5" r="15.049999999999999" fill="#222" stroke="#444" stroke-width="1" />
+<rect x="796" y="92" width="35" height="35" rx="0" fill="#7d766a" stroke="none" stroke-width="1.5" />
+<text x="463.5" y="148.0" font-size="14" fill="#1f5fa8" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">00</text>
+<text x="498.5" y="148.0" font-size="14" fill="#1f5fa8" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">00</text>
+<text x="533.5" y="148.0" font-size="14" fill="#1f5fa8" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">00</text>
+<text x="568.5" y="148.0" font-size="14" fill="#1f5fa8" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">10</text>
+<text x="603.5" y="148.0" font-size="14" fill="#1f5fa8" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">01</text>
+<text x="638.5" y="148.0" font-size="14" fill="#6b665c" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">–</text>
+<text x="673.5" y="148.0" font-size="14" fill="#1f5fa8" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">01</text>
+<text x="708.5" y="148.0" font-size="14" fill="#1f5fa8" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">00</text>
+<text x="743.5" y="148.0" font-size="14" fill="#1f5fa8" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">00</text>
+<text x="778.5" y="148.0" font-size="14" fill="#1f5fa8" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">00</text>
+<text x="813.5" y="148.0" font-size="14" fill="#1f5fa8" text-anchor="middle" font-weight="bold" font-family="Helvetica,Arial,sans-serif">11</text>
+<text x="446" y="180.0" font-size="13" fill="#6b665c" text-anchor="start" font-weight="normal" font-family="Helvetica,Arial,sans-serif">2 bits per neighbour: 00 empty, 01 black, 10 white, 11 off</text>
+<text x="446" y="196.9" font-size="13" fill="#6b665c" text-anchor="start" font-weight="normal" font-family="Helvetica,Arial,sans-serif">the board. 10 neighbours make a 20-bit number, the line key.</text>
+<rect x="446" y="236" width="385" height="40" rx="6" fill="#fff" stroke="#1f5fa8" stroke-width="1.5" />
+<text x="460" y="261.0" font-size="14" fill="#2b2b2b" text-anchor="start" font-weight="bold" font-family="Helvetica,Arial,sans-serif">line key</text>
+<text x="818" y="261.0" font-size="12" fill="#6b665c" text-anchor="end" font-weight="normal" font-family="Helvetica,Arial,sans-serif">about a million possible values</text>
+<rect x="446" y="288" width="385" height="40" rx="6" fill="#fff" stroke="#1f5fa8" stroke-width="1.5" />
+<text x="460" y="313.0" font-size="14" fill="#2b2b2b" text-anchor="start" font-weight="bold" font-family="Helvetica,Arial,sans-serif">pattern</text>
+<text x="818" y="313.0" font-size="12" fill="#6b665c" text-anchor="end" font-weight="normal" font-family="Helvetica,Arial,sans-serif">what the line becomes, for black and for white</text>
+<rect x="446" y="340" width="385" height="40" rx="6" fill="#fff" stroke="#2e7d4f" stroke-width="1.5" />
+<text x="460" y="365.0" font-size="14" fill="#2b2b2b" text-anchor="start" font-weight="bold" font-family="Helvetica,Arial,sans-serif">4 patterns → cell class</text>
+<text x="818" y="365.0" font-size="12" fill="#6b665c" text-anchor="end" font-weight="normal" font-family="Helvetica,Arial,sans-serif">for example &quot;four and three&quot;</text>
+<rect x="446" y="392" width="385" height="40" rx="6" fill="#fff" stroke="#2e7d4f" stroke-width="1.5" />
+<text x="460" y="417.0" font-size="14" fill="#2b2b2b" text-anchor="start" font-weight="bold" font-family="Helvetica,Arial,sans-serif">4 patterns → learned number</text>
+<text x="818" y="417.0" font-size="12" fill="#6b665c" text-anchor="end" font-weight="normal" font-family="Helvetica,Arial,sans-serif">the cell&#x27;s share of the score</text>
+</svg>
