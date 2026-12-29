@@ -14,6 +14,9 @@ namespace {
 enum Bound : uint8_t { NONE, UPPER, LOWER, EXACT };
 // Larger than any score, but still fits an int16_t.
 constexpr int INF = 32000;
+// How often a node is sampled, and how many of its moves are tried.
+constexpr int SAMPLE_INTERVAL = 200;
+constexpr int SAMPLE_WIDTH = 48;
 constexpr int MAX_MOVES = MAX_SIZE * MAX_SIZE;
 // How many candidates are considered. Narrower inner nodes make the search deeper; 16 beat 12
 // in matches. See careful_ for the others.
@@ -29,6 +32,9 @@ constexpr int LATE_DEFENCE = 3;
 // Up to LATE_MOVE_DEPTH, quiet moves after the first BASE + depth^2 / 2 are skipped.
 constexpr int LATE_MOVE_BASE = 6;
 constexpr int LATE_MOVE_DEPTH = 8;
+// Up to UNLIKELY_DEPTH, moves whose learned value is this far below the best one's are skipped.
+constexpr int UNLIKELY_GAP = 5 * ORDER_SCALE;
+constexpr int UNLIKELY_DEPTH = 8;
 // Up to AHEAD_DEPTH, a lead of MARGIN * depth over beta ends the search of a node.
 constexpr int AHEAD_MARGIN = 800;  // per ply of remaining depth
 constexpr int AHEAD_DEPTH = 6;
@@ -37,6 +43,8 @@ constexpr int BEHIND_MARGIN = 1000;
 constexpr int BEHIND_DEPTH = 5;
 // Budget for finding a win by fours at the end of a line.
 constexpr uint64_t LEAF_VCF_NODES = 200;
+// Bound of history_, which follows from how it is updated.
+constexpr int HISTORY_MAX = 16000;
 
 // Mate scores are stored relative to the node, not the root.
 // A win "in 9 moves from the root" is stored as "in n moves from here", because the same position
@@ -61,7 +69,7 @@ void Searcher::clear() {
 
 bool Searcher::outOfBudget() {
     if (stopped_) return true;
-    if (limits_.maxNodes && nodes_ >= limits_.maxNodes) return stopped_ = true;
+    if (limits_.maxNodes && !sampling_ && nodes_ >= limits_.maxNodes) return stopped_ = true;
     if (nodes_ < nextClockCheck_) return false;
     // Reading the clock at every node would be slow. 256 nodes take about 0.1 ms.
     nextClockCheck_ = nodes_ + 256;
@@ -74,27 +82,29 @@ bool Searcher::outOfBudget() {
 // has no open four. Writes moves in descending order of promise, returns their number.
 int Searcher::generate(const Board& b, Move* moves, Cell ttMove, int ply) const {
     Color us = b.sideToMove(), them = ~us;
+    bool defending = b.count(them, C_OPEN_FOUR) > 0;
+    const OrderWeights& weights = orderWeights(b.rule());
     int n = 0;
     auto add = [&](Cell c) {
-        // Good for us, or good for the opponent and therefore worth taking away. Tactical classes
-        // dominate, then come cells that did well elsewhere in the tree. The best move of an
-        // earlier search always goes first, and at the root moves already proven to lose go last.
-        int order = 2 * b.cellValue(us, c) + b.cellValue(them, c);
-        order += 200 * b.cellClass(us, c) + 100 * b.cellClass(them, c);
-        order += history_[us][c] / 64;
-        if (c == killers_[ply][0]) order += 150;
-        else if (c == killers_[ply][1]) order += 100;
+        // Learned from which moves refuted something in real searches: what the move does for us
+        // and to the opponent, and whether it did well elsewhere in the tree.
+        int value = b.cellOrder(defending, c) + history_[us][c] * weights.history[defending] / HISTORY_MAX;
+        for (int k : {0, 1})
+            if (c == killers_[ply][k]) value += weights.killer[defending][k];
+        // The best move of an earlier search always goes first, and at the root moves already
+        // proven to lose go last.
+        int order = value;
         if (c == ttMove) order = 1 << 30;
         if (ply == 0 && refuted_[c]) order = -(1 << 30);
-        moves[n++] = {c, order};
+        moves[n++] = {c, order, value};
     };
 
-    if (b.count(them, C_OPEN_FOUR)) {
+    if (defending) {
         // All other moves lose to an open four.
         b.forEachDefence(add);
     }
     // At the root we have to play something, even if every move loses.
-    if (!b.count(them, C_OPEN_FOUR) || (ply == 0 && n == 0)) {
+    if (!defending || (ply == 0 && n == 0)) {
         for (Cell c : b.cells())
             // Moves far from all stones are hardly ever good.
             if (b.empty(c) && (b.nearStone(c) || c == ttMove)) add(c);
@@ -213,12 +223,16 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
         if (eval <= needed) return eval;
     }
 
+    std::unique_ptr<Sample> sample;
+    if (sampler_ && narrow && !sampling_ && sampleRng_() % SAMPLE_INTERVAL == 0) sample = startSample(depth, ply, ttMove);
     Move* moves = &moves_[size_t(ply) * MAX_MOVES];
     // Step 5: search the moves.
     int n = generate(b, moves, ttMove, ply);
     // Nothing stops the open four: they make it, we block one end, and they win at the other.
     if (n == 0) return -(SCORE_MATE - ply - 4);
     int width = ply == 0 ? ROOT_WIDTH : NODE_WIDTH;
+    int bestValue = -INF;
+    for (int i = 0; i < std::min(n, width); ++i) bestValue = std::max(bestValue, moves[i].value);
     int best = -INF, originalAlpha = alpha;
     Cell bestMove = NO_CELL;
 
@@ -234,6 +248,11 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
         // from pruning.
         bool quiet = !defending && b.cellClass(us, c) < C_OPEN_THREE &&
                      b.cellClass(them, c) < C_DOUBLE_THREE;
+        // Nor is a move that hardly ever turns out to be good, compared with the others here. Fours
+        // are exempt, being cheap to follow.
+        if (narrow && !defending && !careful_ && i > 0 && best > -SCORE_MATE_BOUND && depth <= UNLIKELY_DEPTH &&
+            bestValue - moves[i].value > UNLIKELY_GAP && b.cellClass(us, c) < C_FOUR)
+            continue;
         // Late quiet moves near the leaves are not worth a look. They are only skipped once
         // some move is known not to lose.
         if (narrow && quiet && i > 0 && best > -SCORE_MATE_BOUND && depth <= LATE_MOVE_DEPTH &&
@@ -300,10 +319,54 @@ int Searcher::negamax(Board& b, int alpha, int beta, int depth, int ply) {
         }
     }
 
+    if (sample && best >= beta) finishSample(*sample, b, beta, depth, ply);
+    if (stopped_) return 0;
     // Step 6: remember the result.
     Bound bound = best >= beta ? LOWER : best > originalAlpha ? EXACT : UPPER;
     entry = {hash, int16_t(toTable(best, ply)), bestMove, int8_t(depth), bound, careful_};
     return best;
+}
+
+// Keeps what the order of the moves depends on, as the search of this node is about to change it.
+std::unique_ptr<Searcher::Sample> Searcher::startSample(int depth, int ply, Cell ttMove) const {
+    auto sample = std::make_unique<Sample>();
+    sample->depth = depth;
+    sample->known = ttMove != NO_CELL;
+    std::copy_n(&history_[0][0], 2 * BOARD_CELLS, &sample->history[0][0]);
+    std::copy_n(killers_[ply], 2, sample->killers);
+    return sample;
+}
+
+// Tries every move of a node where one of them reached beta, and reports which others do.
+void Searcher::finishSample(Sample& sample, Board& b, int beta, int depth, int ply) {
+    sampling_ = true;
+    uint64_t nodes = nodes_;
+    Color us = b.sideToMove(), them = ~us;
+    // Restored afterwards, so that sampling does not change what is being sampled.
+    auto history = std::make_unique<Sample>();
+    std::copy_n(&history_[0][0], 2 * BOARD_CELLS, &history->history[0][0]);
+    std::vector<Cell> killers(&killers_[0][0], &killers_[0][0] + 2 * (MAX_PLY + 1));
+    std::copy_n(&sample.history[0][0], 2 * BOARD_CELLS, &history_[0][0]);
+    std::copy_n(sample.killers, 2, killers_[ply]);
+    std::vector<Move> moves(MAX_MOVES);
+    int n = generate(b, moves.data(), NO_CELL, ply), tried = std::min(n, SAMPLE_WIDTH);
+    sortMoves(moves.data(), moves.data() + tried, moves.data() + n);
+    sample.defending = b.count(them, C_OPEN_FOUR) > 0;
+    for (int i = 0; i < tried && !stopped_; ++i) {
+        Cell c = moves[size_t(i)].cell;
+        int killer = c == sample.killers[0] ? 1 : c == sample.killers[1] ? 2 : 0;
+        int combos[2] = {b.combo(us, c), b.combo(them, c)};
+        b.play(c);
+        int score = -negamax(b, -beta, -beta + 1, depth - 1, ply + 1);
+        b.undo();
+        sample.moves.push_back({combos[0], combos[1], sample.history[us][c], killer, score >= beta});
+    }
+    std::copy_n(&history->history[0][0], 2 * BOARD_CELLS, &history_[0][0]);
+    std::copy(killers.begin(), killers.end(), &killers_[0][0]);
+    nodes_ = nodes;
+    nextClockCheck_ = 0;
+    sampling_ = false;
+    if (!stopped_) sampler_(sample);
 }
 
 // Overview:

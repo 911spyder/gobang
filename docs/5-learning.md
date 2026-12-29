@@ -70,7 +70,7 @@ Against Rapfi the engine loses more than 90% of its games. The reason we found: 
 | Typical depth | 7 | 8 | 13 |
 | Played a losing move | 22 | 16 | 4 |
 
-These positions come from games that v0.5 lost, and Rapfi was also the judge, so the comparison flatters it. The two engines may also count depth differently. But the direction is clear: the search has to waste even less. The next idea is to let the network suggest which moves to try first.
+These positions come from games that v0.5 lost, and Rapfi was also the judge, so the comparison flatters it. The two engines may also count depth differently. But the direction is clear: the search has to waste even less. Learning the order of the moves was one step in that direction.
 
 Also still open: other board sizes and the standard rule have no network yet, and neither a Windows build nor real tournament time limits have been tested.
 

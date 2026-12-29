@@ -2,6 +2,7 @@
 //
 //   tuner generate freestyle|standard SIZE SECONDS THREADS NODES SEED [OPENINGS [NET]] >> games.txt
 //   tuner fit freestyle|standard THREADS OUTPUT.inc games.txt...
+//   tuner sample freestyle|standard SIZE SECONDS THREADS SEED NET|- games.txt... > samples.txt
 //   tuner score NET SIZE positions.bin
 //   tuner export freestyle|standard SIZE OUTPUT-PREFIX games.txt...
 //
@@ -356,6 +357,64 @@ int fit(const std::string& ruleName, int threads, const std::string& output, con
     return out ? 0 : 1;
 }
 
+// ------------------------------------------------------------------ sample
+
+// Searches positions from games, and prints positions from inside those searches for
+// tools/train_order.py. Fields: depth, defending, known, then own,theirs,history,killer,refutes
+// for each move that was tried.
+int sample(const std::string& ruleName, int size, double seconds, int threads, uint64_t seed,
+           const std::string& netFile, const std::vector<std::string>& files) {
+    Rule rule;
+    if (!parseRule(ruleName, rule)) return 2;
+    auto net = std::make_unique<Net>();
+    if (netFile != "-" && !net->load(netFile)) return std::fprintf(stderr, "cannot load %s\n", netFile.c_str()), 1;
+    std::vector<std::vector<Cell>> games;
+    std::vector<int> openings;
+    for (const auto& file : files) {
+        std::ifstream in(file);
+        std::string line, name, move;
+        while (std::getline(in, line)) {
+            std::istringstream words(line);
+            int gameSize, opening, x, y;
+            double result;
+            if (!(words >> name >> gameSize >> opening >> result) || name != ruleName || gameSize != size) continue;
+            std::vector<Cell> moves;
+            while (words >> move && std::sscanf(move.c_str(), "%d,%d", &x, &y) == 2) moves.push_back(toCell(x, y));
+            if (int(moves.size()) > opening) games.push_back(moves), openings.push_back(opening);
+        }
+    }
+    if (games.empty()) return std::fprintf(stderr, "no games\n"), 1;
+    std::mutex mutex;
+    auto deadline = Clock::now() + std::chrono::duration<double>(seconds);
+    parallel(threads, [&](int id) {
+        std::mt19937_64 rng(seed * 1000 + uint64_t(id));
+        Searcher searcher;
+        searcher.setHashBytes(size_t(16) << 20);
+        if (netFile != "-") searcher.setNet(net.get());
+        searcher.setSampler([&](const Searcher::Sample& s) {
+            std::ostringstream line;
+            line << s.depth << ' ' << s.defending << ' ' << s.known;
+            for (const auto& m : s.moves)
+                line << ' ' << m.own << ',' << m.theirs << ',' << m.history << ',' << m.killer << ',' << m.refutes;
+            line << '\n';
+            std::lock_guard lock(mutex);
+            std::cout << line.str();
+        }, rng());
+        while (Clock::now() < deadline) {
+            size_t g = rng() % games.size();
+            Board b(size, rule);
+            size_t stones = size_t(openings[g]) + rng() % (games[g].size() - size_t(openings[g]));
+            for (size_t i = 0; i < stones; ++i) b.play(games[g][i]);
+            searcher.clear();
+            Limits limits;
+            limits.softMs = limits.hardMs = 1000000;
+            limits.maxNodes = 40000;
+            searcher.search(b, limits);
+        }
+    });
+    return 0;
+}
+
 // ------------------------------------------------------------------ export
 
 // One position, as read by tools/train_net.py; followed by size * size cells, row by row:
@@ -445,6 +504,8 @@ int main(int argc, char** argv) {
         return generate(a[1], std::stoi(a[2]), std::stod(a[3]), std::stoi(a[4]), std::stoull(a[5]), std::stoull(a[6]),
                         a.size() >= 8 ? a[7] : "", a.size() == 9 ? a[8] : "");
     if (a.size() >= 5 && a[0] == "fit") return fit(a[1], std::stoi(a[2]), a[3], {a.begin() + 4, a.end()});
+    if (a.size() >= 8 && a[0] == "sample")
+        return sample(a[1], std::stoi(a[2]), std::stod(a[3]), std::stoi(a[4]), std::stoull(a[5]), a[6], {a.begin() + 7, a.end()});
     if (a.size() == 4 && a[0] == "score") return scorePositions(a[1], std::stoi(a[2]), a[3]);
     if (a.size() >= 5 && a[0] == "export") return exportPositions(a[1], std::stoi(a[2]), a[3], {a.begin() + 4, a.end()});
     std::fprintf(stderr, "usage: see the top of tools/tuner.cpp\n");

@@ -114,6 +114,9 @@ PatternTables::PatternTables(Rule rule)
             for (int c = b; c < PATTERN_COUNT; ++c)
                 for (int d = c; d < PATTERN_COUNT; ++d) sortedIndex[a | b << 4 | c << 8 | d << 12] = next++;
     const EvalWeights& weights = evalWeights(rule);
+    const OrderWeights& orders = orderWeights(rule);
+    for (auto& byside : order)
+        for (auto& values : byside) values.resize(1 << 16);
 
     for (uint32_t packed = 0; packed < cellClass.size(); ++packed) {
         int count[16] = {}, value = 0;
@@ -140,6 +143,8 @@ PatternTables::PatternTables(Rule rule)
         combo[packed] = sortedIndex[p[0] | p[1] << 4 | p[2] << 8 | p[3] << 12];
         evalToMove[packed] = weights.cell[0][combo[packed]];
         evalWaiting[packed] = weights.cell[1][combo[packed]];
+        for (int defending : {0, 1})
+            for (int side : {0, 1}) order[defending][side][packed] = orders.cell[defending][side][combo[packed]];
     }
 }
 

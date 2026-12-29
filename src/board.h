@@ -71,6 +71,10 @@ public:
         return CellClass(tables_->cellClass[packed_[color][c]]);
     }
     int cellValue(Color color, Cell c) const { return tables_->cellValue[packed_[color][c]]; }
+    // How promising the move is for the side to move, in units of ORDER_SCALE (eval.h).
+    int cellOrder(bool defending, Cell c) const {
+        return tables_->order[defending][0][packed_[side_][c]] + tables_->order[defending][1][packed_[~side_][c]];
+    }
     int combo(Color color, Cell c) const { return tables_->combo[packed_[color][c]]; }
     // What the cell sees in direction DIRS[dir], see patterns.h.
     uint32_t lineKey(Cell c, int dir) const { return key_[c][dir]; }

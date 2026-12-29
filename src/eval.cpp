@@ -10,9 +10,17 @@ constexpr EvalWeights FREESTYLE =
 constexpr EvalWeights STANDARD =
 #include "weights_standard.inc"
     ;
+constexpr OrderWeights ORDER_FREESTYLE =
+#include "order_freestyle.inc"
+    ;
+constexpr OrderWeights ORDER_STANDARD =
+#include "order_standard.inc"
+    ;
 }  // namespace
 
 const EvalWeights& evalWeights(Rule rule) { return rule == Rule::Freestyle ? FREESTYLE : STANDARD; }
+
+const OrderWeights& orderWeights(Rule rule) { return rule == Rule::Freestyle ? ORDER_FREESTYLE : ORDER_STANDARD; }
 
 int evaluate(const Board& b) {
     const EvalWeights& w = evalWeights(b.rule());

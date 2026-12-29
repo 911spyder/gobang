@@ -12,7 +12,9 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
+#include <functional>
 #include <memory>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -56,6 +58,28 @@ public:
     void clear();  // forget everything, e.g. for a new game or rule
     SearchResult search(const Board& position, const Limits& limits);
 
+    // For learning the order of the moves: a position from inside a search in which some move was
+    // good enough to end the search of that position (tools/train_order.py).
+    struct Sample {
+        struct Tried {
+            int own, theirs;  // combinations of patterns, see Board::combo
+            int history;      // as the search saw them when it ordered the moves
+            int killer;       // 0 no, 1 first, 2 second
+            bool refutes;     // is this move good enough, too?
+        };
+        std::vector<Tried> moves;
+        int depth;
+        bool defending;  // against an open four being threatened
+        bool known;      // did the table have a best move, which goes first anyway?
+        int history[2][BOARD_CELLS];
+        Cell killers[2];
+    };
+    // Report such positions now and then. Slows down the search considerably.
+    void setSampler(std::function<void(const Sample&)> sampler, uint64_t seed) {
+        sampler_ = std::move(sampler);
+        sampleRng_.seed(seed);
+    }
+
 private:
     // Transposition table entry: what is known about a position that was already searched.
     // Different move orders often lead to the same position, and earlier iterations leave their
@@ -75,6 +99,7 @@ private:
     struct Move {
         Cell cell;
         int order;
+        int value;  // the learned part of it
     };
     struct Free {
         void operator()(void* p) const { std::free(p); }
@@ -86,6 +111,8 @@ private:
     // Fills `moves` with the candidates and returns their number. Only the most promising ones,
     // NODE_WIDTH or at the root ROOT_WIDTH, are in order, best first.
     int generate(const Board& b, Move* moves, Cell ttMove, int ply) const;
+    std::unique_ptr<Sample> startSample(int depth, int ply, Cell ttMove) const;
+    void finishSample(Sample& sample, Board& b, int beta, int depth, int ply);
     static void sortMoves(Move* first, Move* middle, Move* last);
     // The static evaluation, corrected by the network. The caller only wants to know where the
     // score lies relative to alpha and beta. If the quick evaluation is far outside that window,
@@ -113,6 +140,9 @@ private:
     uint64_t nodes_ = 0;
     uint64_t nextClockCheck_ = 0;
     ThreatSolver solver_;
+    std::function<void(const Sample&)> sampler_;
+    std::mt19937_64 sampleRng_;
+    bool sampling_ = false;  // trying the moves of a sample; its nodes do not count
     const Net* net_ = nullptr;
     NetState netState_;
     // Set when the budget is used up. From then on all scores are meaningless and discarded.

@@ -16,14 +16,15 @@ The catch is how fast the number of lines grows. Everything below is about not h
 
 Once we know that move A is worth 3, move B is finished as soon as *one* reply holds it to 2. How much worse B might get doesn't matter. **This loses nothing**: the result is the same as if every position had been looked at.
 
-It works best if good moves are tried first. The sooner a strong move is found, the sooner the others are refuted. In a test position, the first move tried was the right one in 92% of the cases where one move was enough to settle things.
+It works best if good moves are tried first. The sooner a strong move is found, the sooner the others are refuted. So the order in which moves are tried matters a lot.
 
 ### Which moves come first
 
-1. The best move from an earlier, shallower search of the same position.
-2. Moves that make or prevent threats, the strongest first.
-3. Moves that recently worked well in similar positions.
-4. Everything else, by a rough value of the lines through the cell.
+The best move from an earlier, shallower search of the same position always goes first. The others are ranked by a **learned value**. It depends on what the move would do for us, what the opponent could do there, and how well a move on that cell has worked in similar positions.
+
+The engine learned this from its own searches. Tens of thousands of positions were picked out from the middle of a search, and every plausible move was tried to see which ones refute the opponent's last move. In positions the training had not seen, the learned order puts a refuting move first in about 77% of cases, where hand-made rules managed 70%. When defending against an open four it's 93% instead of 88%.
+
+A lesson learned on the way: our first attempt used the moves chosen in real games. It predicted good moves better, and played *worse*. Most positions inside a search come from bad moves, and what counts there is the quickest way to punish them.
 
 ## Taking risks
 
@@ -33,6 +34,7 @@ Alpha-beta alone isn't enough. A strong engine also skips things that *probably*
 |---|---|
 | **Only nearby cells** | A move far from all stones is hardly ever good |
 | **Only the best 16 moves** | Ranked as above. For our own next move it's 60 |
+| **Skipping unlikely moves** | A move whose learned value is far below the best one's is left out |
 | **Late moves less deeply** | A move that is tried late and makes no threat is first searched less deeply. If it surprises us, it is searched again properly |
 | **Skipping late moves** | Close to the end of a line, late moves without a threat are left out altogether |
 | **Far ahead** | If we are so far ahead that the opponent won't catch up in the remaining moves, stop |
@@ -76,13 +78,14 @@ So when a round of the search ends with a win or loss, it is repeated in **caref
 
 All of this is in [`src/search.cpp`](../src/search.cpp). It is an iterative deepening principal variation search in negamax form. Scores are from the point of view of the side to move; 1600 units are a factor of *e* in the odds of winning ([chapter 4](4-evaluation.md)).
 
-**The settings of v0.6.** *d* is the remaining depth, *i* the number of moves tried before this one, and "narrow" a node searched with an empty window. "Quiet" means that a move makes no open three or better, and prevents nothing stronger than one.
+**The settings.** *d* is the remaining depth, *i* the number of moves tried before this one, and "narrow" a node searched with an empty window. "Quiet" means that a move makes no open three or better, and prevents nothing stronger than one.
 
 | Shortcut | Applies to | Rule |
 |---|---|---|
 | Moves per node | all | 16; 60 at the root |
 | Far ahead | narrow, d ≤ 6 | static score ≥ beta + 800·d |
 | Far behind | narrow, d ≤ 5, no four to play | static score ≤ alpha − 1000·d |
+| Skip unlikely moves | narrow, d ≤ 8, not defending, no four | value more than 5.0 below the best |
 | Skip late moves | narrow, d ≤ 8, quiet | i ≥ 6 + d²/2 |
 | Reduce quiet moves | d ≥ 2, i ≥ 2 | by ln(d)·ln(i+1)/2 plies, rounded; 1 more in narrow nodes |
 | Reduce late threats | d ≥ 3, i ≥ 4 | by 1 ply |
@@ -92,7 +95,7 @@ All of this is in [`src/search.cpp`](../src/search.cpp). It is an iterative deep
 
 **The table** has 16-byte entries: key, score, move, depth, kind of bound, and whether a win or loss was proven in careful mode. New results always replace old ones. Distances to a win are stored relative to the position, not to the root.
 
-**Move ordering** uses the table's move, two "killer" moves per ply and a history score per cell and colour, on top of the cell's class and a hand-picked value for its patterns.
+**Move ordering.** The value is the sum of a number for our combination of patterns in the cell, one for the opponent's, a share of the history score of cell and colour, and a bonus for the two "killer" moves of the ply. There are separate numbers for defending against an open four, and for each rule. A difference of 1.0 means *e* times the chance of refuting. `tuner sample` collects the positions, [`tools/train_order.py`](../tools/train_order.py) does the training.
 
 **Finding out where time goes.** Counting positions by kind before v0.6 showed that about 85% of the moves tried were replies to a threatened open four. Quiet moves, the ones most shortcuts dealt with, were less than 2%. That is why reducing quiet moves harder hardly helped, while exact defences did.
 

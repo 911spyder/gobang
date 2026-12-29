@@ -8,7 +8,8 @@
 //   line key (20 bits)  --line-->  Pattern (one per direction)
 //   4 Patterns packed   --cellClass-->  CellClass  (tactics: is this a winning cell?)
 //                       --evalToMove/evalWaiting-->  learned score contribution
-//                       --cellValue-->  rough attractiveness, for move ordering
+//                       --order-->  learned chance of being a good move
+//                       --cellValue-->  rough attractiveness, for the threat solver
 #pragma once
 #include <cstdint>
 #include <vector>
@@ -65,7 +66,8 @@ struct PatternTables {
     std::vector<uint8_t> line;
     // Indexed by four packed 4-bit patterns.
     std::vector<uint8_t> cellClass;
-    std::vector<int16_t> cellValue;  // for move ordering
+    std::vector<int16_t> cellValue;  // for move ordering in the threat solver
+    std::vector<int16_t> order[2][2];  // for the main search, see OrderWeights in eval.h
     std::vector<uint16_t> combo;     // 0..COMBO_COUNT-1
     // Contribution to the static score when this colour is to move, or waiting.
     std::vector<int16_t> evalToMove, evalWaiting;

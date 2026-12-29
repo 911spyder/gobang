@@ -18,6 +18,7 @@ Compare two builds (each opening is played twice, colours swapped):
 | `src/board` | Position with incrementally updated patterns and evaluation |
 | `src/search` | Alpha-beta search |
 | `src/eval`, `src/weights_*.inc` | Static evaluation and its learned weights |
+| `src/order_*.inc` | Learned values that decide in which order moves are tried |
 | `src/net` | Prototype of a neural network that corrects the evaluation in freestyle 15x15; used if a network file is given as argument |
 | `nets/freestyle15.bin` | Trained network; at 100 ms per move +43 Elo (95%: +11 to +76) over the one of v0.4, which was +120 (+85 to +158) over the engine without a network. Files of other versions do not fit |
 | `src/threats` | Solver for forced wins by fours (VCF) and by fours and open threes (VCT) |
@@ -26,12 +27,19 @@ Compare two builds (each opening is played twice, colours swapped):
 | `tools/make_openings.py` | Generates balanced openings for matches, using a strong engine as the judge |
 | `tools/openings-*.txt` | 200 balanced openings each; `-b` is a second set, to confirm what the first one selected |
 | `tools/tuner.cpp` | Generates self-play games and fits the evaluation weights |
+| `tools/train_order.py` | Learns the order of the moves |
 
 Retune the weights, using random openings and balanced ones, but never the match sets above (a lower held-out loss does not guarantee stronger play, so always confirm with a match):
 
     build/tuner generate standard 15 100 9 4000 1 >> data/s15.txt
     build/tuner generate standard 15 240 9 4000 2 balanced-openings.txt >> data/s15.txt
     build/tuner fit standard 9 src/weights_standard.inc data/s15.txt
+
+Learn the order of the moves, from positions sampled inside the engine's own searches (needs PyTorch and numpy):
+
+    build/tuner sample freestyle 15 120 9 1 nets/freestyle15.bin data/nn.txt > data/order-f15.txt
+    build/tuner sample freestyle 20 100 9 1 - data/f20.txt > data/order-f20.txt
+    tools/train_order.py src/order_freestyle.inc data/order-f15.txt data/order-f20.txt
 
 Play with the trained network (off by default; only used in freestyle 15x15):
 
