@@ -52,8 +52,8 @@ class Searcher {
 public:
     // Takes effect at the next search; at most this many bytes are used.
     void setHashBytes(size_t bytes);
-    // Use this network for freestyle games on 15x15 boards, which it is trained for. The caller
-    // keeps it alive.
+    // Use this network, or none if null. It should be trained for the board size and rule of the
+    // positions to be searched. The caller keeps it alive.
     void setNet(const Net* net) { net_ = net; }
     void clear();  // forget everything, e.g. for a new game or rule
     SearchResult search(const Board& position, const Limits& limits);

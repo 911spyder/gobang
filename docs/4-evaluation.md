@@ -28,7 +28,7 @@ Its weakness: it adds up cells one by one. It can't see whether two strong cells
 
 ## Step two: the neural network
 
-In freestyle 15×15 a small neural network fills that gap. It doesn't replace the first score, it **corrects** it.
+A small neural network fills that gap. It doesn't replace the first score, it **corrects** it.
 
 ![The network, step by step](images/network.svg)
 
@@ -36,10 +36,10 @@ In words:
 
 1. **Each cell** gets 32 numbers instead of one. What they stand for wasn't decided by us, it came out of the training.
 2. **Each region** of 3×3 cells adds up the numbers of its cells. That shows whether strong cells are close together.
-3. **A small layer** judges each region. It is the same for all 25, so what it learns in one corner works everywhere.
+3. **A small layer** judges each region. It is the same for all of them (25 on this board, 49 on 20×20), so what it learns in one corner works everywhere.
 4. **The head** combines the regions with the totals of the whole board into one number, the correction.
 
-The engine looks for the network file in its own folder, and plays without it if there is none. Other board sizes and the standard rule use step one alone.
+There are three networks: for freestyle on 15×15 and 20×20, and for standard on 15×15. The engine picks the right one from its own folder. On any other board it uses step one alone, because a network only knows boards like those it was trained on: the one for 15×15 made the engine about 100 Elo *weaker* on 20×20.
 
 ## Why it is fast enough
 

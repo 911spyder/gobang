@@ -385,7 +385,7 @@ SearchResult Searcher::search(const Board& position, const Limits& limits) {
         return result;
     }
 
-    netState_.setNet(position.size() == 15 && position.rule() == Rule::Freestyle ? net_ : nullptr);
+    netState_.setNet(net_);
     if (!table_) {
         // calloc, so that untouched pages cost neither time nor memory.
         entryCount_ = std::bit_floor(std::max<size_t>(hashBytes_ / sizeof(Entry), 1024));

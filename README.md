@@ -19,8 +19,8 @@ Compare two builds (each opening is played twice, colours swapped):
 | `src/search` | Alpha-beta search |
 | `src/eval`, `src/weights_*.inc` | Static evaluation and its learned weights |
 | `src/order_*.inc` | Learned values that decide in which order moves are tried |
-| `src/net` | Prototype of a neural network that corrects the evaluation in freestyle 15x15 |
-| `nets/freestyle15.bin` | Trained network; at 100 ms per move +43 Elo (95%: +11 to +76) over the one of v0.4, which was +120 (+85 to +158) over the engine without a network. Files of other versions do not fit |
+| `src/net` | Neural network that corrects the evaluation |
+| `nets/*.bin` | Trained networks by rule and board size. At 100 ms per move each makes the engine about 120 Elo stronger or more. Files of versions before 0.5 do not fit |
 | `src/threats` | Solver for forced wins by fours (VCF) and by fours and open threes (VCT) |
 | `src/protocol` | Gomocup text protocol and time management |
 | `tools/match.py` | Match runner with Elo and SPRT; works with any Gomocup-protocol engine |
@@ -41,11 +41,11 @@ Learn the order of the moves, from positions sampled inside the engine's own sea
     build/tuner sample freestyle 20 100 9 1 - data/f20.txt > data/order-f20.txt
     tools/train_order.py src/order_freestyle.inc data/order-f15.txt data/order-f20.txt
 
-The program uses the trained network `freestyle15.bin` in its own folder, where the build puts it (only for freestyle 15x15). Another file, or `none`, can be given as argument:
+The program picks the trained network for the board and rule from its own folder, where the build puts them, and plays without one if there is none. A file to use for every board, or `none`, can be given as argument:
 
     build/pbrain-gobang64 none
 
-Build the Windows program on macOS or Linux with mingw-w64. It needs `freestyle15.bin` beside it, Windows 10 or later, and a processor with AVX2:
+Build the Windows program on macOS or Linux with mingw-w64. It needs the networks (`*.bin`) beside it, Windows 10 or later, and a processor with AVX2:
 
     cmake -S . -B build-windows -DCMAKE_TOOLCHAIN_FILE=cmake/windows.cmake && cmake --build build-windows
 
@@ -56,7 +56,7 @@ Train a network (needs PyTorch and numpy; `--help` explains the design), and pla
     tools/train_net.py data/nn data/net.bin --epochs 4 --rate 3e-3 --blend 0.1
     build/pbrain-gobang64 data/net.bin
 
-With a network file as last argument, `generate` plays with that network. Games of the first network, added to the older ones, made the second one 64 Elo stronger (95%: +30 to +99).
+For another board or rule, start from an existing network (`--size 20 --start data/net.bin.pt`), which works better than starting from nothing. With a network file as last argument, `generate` plays with that network. Games of the first network, added to the older ones, made the second one 64 Elo stronger (95%: +30 to +99).
 
 ## License
 

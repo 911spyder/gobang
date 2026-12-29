@@ -3,7 +3,7 @@
 //   tuner generate freestyle|standard SIZE SECONDS THREADS NODES SEED [OPENINGS [NET]] >> games.txt
 //   tuner fit freestyle|standard THREADS OUTPUT.inc games.txt...
 //   tuner sample freestyle|standard SIZE SECONDS THREADS SEED NET|- games.txt... > samples.txt
-//   tuner score NET SIZE positions.bin
+//   tuner score freestyle|standard SIZE NET positions.bin
 //   tuner export freestyle|standard SIZE OUTPUT-PREFIX games.txt...
 //
 // OPENINGS is a file as printed by tools/make_openings.py. Balanced openings matter here too:
@@ -101,8 +101,6 @@ int generate(const std::string& ruleName, int size, double seconds, int threads,
     }
     std::unique_ptr<Net> net;  // shared by all threads, which only read it
     if (!netFile.empty()) {
-        // The search would silently ignore it elsewhere.
-        if (rule != Rule::Freestyle || size != 15) return std::fprintf(stderr, "networks are for freestyle 15\n"), 2;
         net = std::make_unique<Net>();
         if (!net->load(netFile)) return std::fprintf(stderr, "cannot load %s\n", netFile.c_str()), 1;
     }
@@ -476,7 +474,9 @@ int exportPositions(const std::string& ruleName, int size, const std::string& pr
 
 // Prints the engine's network score for the first positions of an exported file, to compare with
 // what the trainer computes.
-int scorePositions(const std::string& netFile, int size, const std::string& file) {
+int scorePositions(const std::string& ruleName, int size, const std::string& netFile, const std::string& file) {
+    Rule rule;
+    if (!parseRule(ruleName, rule)) return 2;
     auto net = std::make_unique<Net>();
     auto state = std::make_unique<NetState>();
     std::ifstream in(file, std::ios::binary);
@@ -487,7 +487,7 @@ int scorePositions(const std::string& netFile, int size, const std::string& file
     for (int n = 0; n < 2000 && in.read(reinterpret_cast<char*>(&record), sizeof record) &&
                     in.read(cells.data(), std::streamsize(cells.size()));
          ++n) {
-        Board b(size, Rule::Freestyle);
+        Board b(size, rule);
         for (int i = 0; i < size * size; ++i)
             if (cells[size_t(i)]) b.put(toCell(i % size, i / size), Color(cells[size_t(i)] - 1));
         b.setSideToMove(BLACK);
@@ -506,7 +506,7 @@ int main(int argc, char** argv) {
     if (a.size() >= 5 && a[0] == "fit") return fit(a[1], std::stoi(a[2]), a[3], {a.begin() + 4, a.end()});
     if (a.size() >= 8 && a[0] == "sample")
         return sample(a[1], std::stoi(a[2]), std::stod(a[3]), std::stoi(a[4]), std::stoull(a[5]), a[6], {a.begin() + 7, a.end()});
-    if (a.size() == 4 && a[0] == "score") return scorePositions(a[1], std::stoi(a[2]), a[3]);
+    if (a.size() == 5 && a[0] == "score") return scorePositions(a[1], std::stoi(a[2]), a[3], a[4]);
     if (a.size() >= 5 && a[0] == "export") return exportPositions(a[1], std::stoi(a[2]), a[3], {a.begin() + 4, a.end()});
     std::fprintf(stderr, "usage: see the top of tools/tuner.cpp\n");
     return 2;

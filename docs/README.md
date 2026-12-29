@@ -36,7 +36,7 @@ flowchart LR
 - **Board.** Knows at any moment what every empty cell would mean to either player, for example "white would get an open four here".
 - **Threat solver.** Looks only at moves that force the opponent to answer. That lets it see some wins more than ten moves ahead.
 - **Search.** Looks at everything else: my move, your reply, my reply to that, and so on.
-- **Evaluation.** Turns a position into a number: how likely is the side to move to win? It was learned from games the engine played against itself. In freestyle 15×15 a small neural network makes it more accurate.
+- **Evaluation.** Turns a position into a number: how likely is the side to move to win? It was learned from games the engine played against itself. A small neural network makes it more accurate.
 
 ## From the opponent's move to ours
 

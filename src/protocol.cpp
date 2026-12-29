@@ -80,6 +80,22 @@ bool Protocol::handle(const std::string& line) {
 void Protocol::start(int size) {
     board_ = std::make_unique<Board>(size, rule_);
     searcher_.clear();
+    if (chooseNet_) chooseNet();
+}
+
+bool Protocol::setNet(const std::filesystem::path& file) {
+    net_ = std::make_unique<Net>();
+    if (!net_->load(file)) net_.reset();
+    netName_ = file.stem().string();
+    searcher_.setNet(net_.get());
+    return net_ != nullptr;
+}
+
+// A network helps only on boards like those it was trained on: the one for 15x15 loses 100 Elo on
+// 20x20. Without a suitable file we play with the static evaluation alone.
+void Protocol::chooseNet() {
+    std::string name = (rule_ == Rule::Freestyle ? "freestyle" : "standard") + std::to_string(board_->size());
+    if (name != netName_) setNet(netFolder_ / (name + ".bin"));
 }
 
 void Protocol::setRule(Rule rule) {
@@ -185,8 +201,9 @@ void Protocol::think() {
     if (board_->full()) return reply("ERROR the board is full");
     SearchResult r = searcher_.search(*board_, makeLimits());
     char text[160];
-    std::snprintf(text, sizeof text, "MESSAGE depth %d score %d nodes %llu ms %lld", r.depth, r.score,
-                  static_cast<unsigned long long>(r.nodes), static_cast<long long>(r.ms));
+    std::snprintf(text, sizeof text, "MESSAGE depth %d score %d nodes %llu ms %lld net %s", r.depth, r.score,
+                  static_cast<unsigned long long>(r.nodes), static_cast<long long>(r.ms),
+                  net_ ? netName_.substr(0, 40).c_str() : "none");
     reply(text);
     board_->play(r.move);
     reply(std::to_string(cellX(r.move)) + "," + std::to_string(cellY(r.move)));

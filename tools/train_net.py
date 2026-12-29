@@ -34,7 +34,7 @@ CELL_SCALE = 1016  # integer units per 1.0 in the table: 8 * 127
 TABLE_LIMIT = 7.8  # at most 32767 / CELL_SCALE / 4
 TOTAL_SCALE = 1 / 8  # as in src/net.cpp
 INPUT_GAIN = 4  # further scaling of the head's inputs, for training only; found by experiment
-REGION = 3  # width of a region in cells; the board's size has to be a multiple
+REGION = 3  # width of a region in cells
 REGION_GAIN = 12.5 / REGION**2  # these two keep the regions' numbers in a range that trains well
 LOCAL_GAIN = 0.09
 MAGIC = 0x324E4247
@@ -115,8 +115,11 @@ class Net(nn.Module):
 
     def totals(self, table, cells, empty):
         """By region."""
-        n = self.size // REGION
+        n = -(-self.size // REGION)
         cells = self.cells(table, cells).clamp(0, 1) * empty
+        # Regions at the right and lower edge may be partly off the board.
+        rest = n * REGION - self.size
+        cells = F.pad(cells.view(-1, self.size, self.size, self.dim), (0, 0, 0, rest, 0, rest))
         return cells.view(-1, n, REGION, n, REGION, self.dim).sum((2, 4)).flatten(1, 2)
 
     def forward(self, cells, evals):

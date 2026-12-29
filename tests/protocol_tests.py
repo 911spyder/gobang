@@ -48,6 +48,13 @@ class ProtocolTests(unittest.TestCase):
         self.assertTrue(all(l.startswith("ERROR") for l in out[2:5]), out)
         self.assertTrue(out[5].startswith("UNKNOWN"))
 
+    def test_network_fits_the_board(self):
+        for size, rule, name in ((15, 0, "freestyle15"), (20, 0, "freestyle20"), (15, 1, "standard15"), (20, 1, "none")):
+            for order in ((f"START {size}", f"INFO rule {rule}"), (f"INFO rule {rule}", f"START {size}")):
+                out = subprocess.run([ENGINE], input="\n".join([FAST, *order, "BOARD", "7,7,1", "8,8,2", "DONE", ""]),
+                                     text=True, capture_output=True, timeout=30, check=True).stdout
+                self.assertRegex(out, rf"(?m)^MESSAGE depth .* net {name}$")
+
     def test_restart_and_takeback(self):
         self.assertEqual(talk("START 15", "BEGIN", "TAKEBACK 7,7", "BEGIN", "RESTART", "BEGIN"),
                          ["OK", "7,7", "OK", "7,7", "OK", "7,7"])

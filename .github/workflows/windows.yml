@@ -15,7 +15,7 @@ jobs:
           name: windows
           path: |
             build-windows/*.exe
-            build-windows/freestyle15.bin
+            build-windows/*.bin
   test:
     needs: build
     runs-on: windows-latest
@@ -39,7 +39,11 @@ jobs:
           here=$PWD; cd /
           ask() { printf 'START 15\nINFO max_node 600000\nINFO timeout_turn 60000\nBOARD\n7,7,1\n8,8,2\n9,6,1\n6,6,2\n10,9,1\n5,7,2\nDONE\nEND\n' | "$here/bin/pbrain-gobang64.exe" "$@" | grep nodes; }
           ask | tee with.txt; ask none | tee without.txt
-          ! cmp -s <(sed 's/ ms .*//' with.txt) <(sed 's/ ms .*//' without.txt)
+          grep "net freestyle15" with.txt; grep "net none" without.txt
+          for game in "20 0 freestyle20" "15 1 standard15" "20 1 none"; do
+            set -- $game
+            printf "START $1\nINFO rule $2\nINFO timeout_turn 300\nBOARD\n7,7,1\n8,8,2\nDONE\nEND\n" | "$here/bin/pbrain-gobang64.exe" | grep "net $3"
+          done
       - name: Self-play, for crashes in long forced lines
         run: bin/tuner.exe generate freestyle 15 60 4 5000 1 tools/openings-freestyle15.txt nets/freestyle15.bin | wc -l
       - name: Games on the clock, without any tolerance

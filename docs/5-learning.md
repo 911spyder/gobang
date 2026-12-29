@@ -25,7 +25,7 @@ A few choices matter a lot here:
 - **Occasional random moves.** During a search the evaluation mostly sees positions that good players would avoid. About one move in twenty is random, so that such positions occur in the games.
 - **Testing on unseen games.** Some of the openings are never used for training, to notice if the network merely memorises.
 
-The network in v0.6 has learned from about 700,000 games.
+The network for freestyle 15×15 has learned from about 700,000 games. Those for standard and 20×20 started from it and learned from another 200,000 and 550,000 games on their own boards. That worked better than starting from nothing.
 
 ## How we know that a change helps
 
@@ -72,7 +72,7 @@ Against Rapfi the engine loses more than 90% of its games. The reason we found: 
 
 These positions come from games that v0.5 lost, and Rapfi was also the judge, so the comparison flatters it. The two engines may also count depth differently. But the direction is clear: the search has to waste even less. Learning the order of the moves was one step in that direction.
 
-Also still open: other board sizes and the standard rule have no network yet, and the engine has not played at real tournament time limits. The Windows program is built and tested automatically with every push.
+Also still open: the engine has not played at real tournament time limits. The Windows program is built and tested automatically with every push.
 
 <details>
 <summary><b>Details for programmers</b></summary>

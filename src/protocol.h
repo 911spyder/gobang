@@ -9,6 +9,7 @@
 //
 // Lines starting with MESSAGE are comments, shown in the manager's log.
 #pragma once
+#include <filesystem>
 #include <iosfwd>
 #include <memory>
 #include <string>
@@ -20,14 +21,17 @@ class Protocol {
 public:
     Protocol(std::istream& in, std::ostream& out) : in_(in), out_(out) {}
     void run();
-    // See Searcher::setNet().
-    void setNet(const Net* net) { searcher_.setNet(net); }
+    // Use this network file for every board; false if it cannot be loaded.
+    bool setNet(const std::filesystem::path& file);
+    // Look here for a network trained for the board of each game, such as freestyle15.bin.
+    void setNetFolder(const std::filesystem::path& folder) { netFolder_ = folder, chooseNet_ = true; }
 
 private:
     bool handle(const std::string& line);  // false: quit
     void start(int size);
     void info(const std::string& args);
     void readBoard();
+    void chooseNet();
     // The rule may arrive after START, so the board is rebuilt if necessary.
     void setRule(Rule rule);
     // Searches, plays the move on our board and prints it.
@@ -40,6 +44,10 @@ private:
     std::ostream& out_;
     std::unique_ptr<Board> board_;
     Searcher searcher_;
+    std::filesystem::path netFolder_;
+    bool chooseNet_ = false;  // by board and rule, from netFolder_
+    std::unique_ptr<Net> net_;
+    std::string netName_;  // of the network last looked for or given
     Rule rule_ = Rule::Freestyle;
     // When the current command arrived. Our time runs from here.
     Limits::Clock::time_point received_;

@@ -43,9 +43,10 @@ if(MINGW)
   # No DLLs to ship, no symbols, and more room than the default 1 MB for long forced lines.
   target_link_options(pbrain-gobang64 PRIVATE -static -s -Wl,--stack,8388608)
 endif()
-# The program looks for its network in its own folder.
+# The program looks for its networks in its own folder.
 add_custom_command(TARGET pbrain-gobang64 POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                   ${CMAKE_SOURCE_DIR}/nets/freestyle15.bin $<TARGET_FILE_DIR:pbrain-gobang64>)
+                   ${CMAKE_SOURCE_DIR}/nets/freestyle15.bin ${CMAKE_SOURCE_DIR}/nets/freestyle20.bin
+                   ${CMAKE_SOURCE_DIR}/nets/standard15.bin $<TARGET_FILE_DIR:pbrain-gobang64>)
 
 find_package(Threads REQUIRED)
 add_executable(tuner tools/tuner.cpp)
