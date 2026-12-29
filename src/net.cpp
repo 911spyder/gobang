@@ -46,7 +46,7 @@ void addClipped(int16_t* total, const int16_t* cell) {
 }
 }  // namespace
 
-bool Net::load(const std::string& file) {
+bool Net::load(const std::filesystem::path& file) {
     std::ifstream in(file, std::ios::binary);
     auto read = [&](void* to, size_t bytes) { return bool(in.read(static_cast<char*>(to), std::streamsize(bytes))); };
     uint32_t header[6];

@@ -39,7 +39,7 @@ In words:
 3. **A small layer** judges each region. It is the same for all 25, so what it learns in one corner works everywhere.
 4. **The head** combines the regions with the totals of the whole board into one number, the correction.
 
-The network is only used if its file is given when starting the engine. Other board sizes and the standard rule use step one alone.
+The engine looks for the network file in its own folder, and plays without it if there is none. Other board sizes and the standard rule use step one alone.
 
 ## Why it is fast enough
 

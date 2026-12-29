@@ -18,7 +18,7 @@
 // asked about and works out the difference to the next one, region by region.
 #pragma once
 #include <cstdint>
-#include <string>
+#include <filesystem>
 #include <utility>
 #include <vector>
 
@@ -57,7 +57,7 @@ struct Net {
     float bias0[NET_LOCAL], bias1[NET_HIDDEN], bias2[NET_HIDDEN], bias3;
 
     // False if the file is missing or does not fit this engine.
-    bool load(const std::string& file);
+    bool load(const std::filesystem::path& file);
     // Fills `half`. Each half line is given as 5 cells, nearest first: 0 empty, 1 own, 2 opponent,
     // 3 off the board.
     void numberHalves(const std::vector<uint8_t>& cells);

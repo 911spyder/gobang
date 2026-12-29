@@ -1,0 +1,48 @@
+# Builds the Windows program the way it is released, then tests that very file on Windows.
+name: Windows
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix
+      - run: cmake -S . -B build-windows -DCMAKE_TOOLCHAIN_FILE=cmake/windows.cmake && cmake --build build-windows -j4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            build-windows/*.exe
+            build-windows/freestyle15.bin
+  test:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: bin
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: bin/engine_tests.exe
+      - run: python tests/protocol_tests.py bin/pbrain-gobang64.exe
+      - name: Finds its network from another folder, and searches like the other builds
+        run: |
+          here=$PWD; cd /
+          ask() { printf 'START 15\nINFO max_node 600000\nINFO timeout_turn 60000\nBOARD\n7,7,1\n8,8,2\n9,6,1\n6,6,2\n10,9,1\n5,7,2\nDONE\nEND\n' | "$here/bin/pbrain-gobang64.exe" "$@" | grep nodes; }
+          ask | tee with.txt; ask none | tee without.txt
+          ! cmp -s <(sed 's/ ms .*//' with.txt) <(sed 's/ ms .*//' without.txt)
+      - name: Self-play, for crashes in long forced lines
+        run: bin/tuner.exe generate freestyle 15 60 4 5000 1 tools/openings-freestyle15.txt nets/freestyle15.bin | wc -l
+      - name: Games on the clock, without any tolerance
+        run: |
+          python tools/match.py bin/pbrain-gobang64.exe "bin/pbrain-gobang64.exe none" -n 10 -j 2 --turn 1000 --match 15000 --grace 0 --openings tools/openings-freestyle15.txt | tee match.txt
+          ! grep forfeit match.txt

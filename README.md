@@ -19,7 +19,7 @@ Compare two builds (each opening is played twice, colours swapped):
 | `src/search` | Alpha-beta search |
 | `src/eval`, `src/weights_*.inc` | Static evaluation and its learned weights |
 | `src/order_*.inc` | Learned values that decide in which order moves are tried |
-| `src/net` | Prototype of a neural network that corrects the evaluation in freestyle 15x15; used if a network file is given as argument |
+| `src/net` | Prototype of a neural network that corrects the evaluation in freestyle 15x15 |
 | `nets/freestyle15.bin` | Trained network; at 100 ms per move +43 Elo (95%: +11 to +76) over the one of v0.4, which was +120 (+85 to +158) over the engine without a network. Files of other versions do not fit |
 | `src/threats` | Solver for forced wins by fours (VCF) and by fours and open threes (VCT) |
 | `src/protocol` | Gomocup text protocol and time management |
@@ -41,9 +41,13 @@ Learn the order of the moves, from positions sampled inside the engine's own sea
     build/tuner sample freestyle 20 100 9 1 - data/f20.txt > data/order-f20.txt
     tools/train_order.py src/order_freestyle.inc data/order-f15.txt data/order-f20.txt
 
-Play with the trained network (off by default; only used in freestyle 15x15):
+The program uses the trained network `freestyle15.bin` in its own folder, where the build puts it (only for freestyle 15x15). Another file, or `none`, can be given as argument:
 
-    build/pbrain-gobang64 nets/freestyle15.bin
+    build/pbrain-gobang64 none
+
+Build the Windows program on macOS or Linux with mingw-w64. It needs `freestyle15.bin` beside it, Windows 10 or later, and a processor with AVX2:
+
+    cmake -S . -B build-windows -DCMAKE_TOOLCHAIN_FILE=cmake/windows.cmake && cmake --build build-windows
 
 Train a network (needs PyTorch and numpy; `--help` explains the design), and play with it:
 
