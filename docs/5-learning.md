@@ -72,7 +72,7 @@ Against Rapfi the engine loses more than 90% of its games. The reason we found: 
 
 These positions come from games that v0.5 lost, and Rapfi was also the judge, so the comparison flatters it. The two engines may also count depth differently. But the direction is clear: the search has to waste even less. Learning the order of the moves was one step in that direction.
 
-Also still open: other board sizes and the standard rule have no network yet, and neither a Windows build nor real tournament time limits have been tested.
+Also still open: other board sizes and the standard rule have no network yet, and the engine has not played at real tournament time limits. The Windows program is built and tested automatically with every push.
 
 <details>
 <summary><b>Details for programmers</b></summary>
