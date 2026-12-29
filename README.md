@@ -4,8 +4,26 @@ A five-in-a-row engine for [Gomocup](https://gomocup.org). Supports freestyle an
 
 **New here? [How Gobang thinks](docs/README.md)** explains the engine with pictures, from the basic idea to the details.
 
+**Want to play?** Download the Windows program from the [latest release](https://github.com/911spyder/gobang/releases/latest); [this page](docs/6-playing.md) explains how to use it.
+
+## Building
+
     cmake -S . -B build && cmake --build build
     ctest --test-dir build --output-on-failure -j5
+
+### Networks
+
+The program picks the trained network for the board and rule from its own folder, where the build puts them, and plays without one if there is none. A file to use for every board, or `none`, can be given as argument:
+
+    build/pbrain-gobang64 none
+
+### Windows
+
+Build the Windows program on macOS or Linux with mingw-w64. It needs the networks (`*.bin`) beside it, Windows 10 or later, and a processor with AVX2:
+
+    cmake -S . -B build-windows -DCMAKE_TOOLCHAIN_FILE=cmake/windows.cmake && cmake --build build-windows
+
+## Source and tools
 
 Compare two builds (each opening is played twice, colours swapped):
 
@@ -29,6 +47,8 @@ Compare two builds (each opening is played twice, colours swapped):
 | `tools/tuner.cpp` | Generates self-play games and fits the evaluation weights |
 | `tools/train_order.py` | Learns the order of the moves |
 
+## Training
+
 Retune the weights, using random openings and balanced ones, but never the match sets above (a lower held-out loss does not guarantee stronger play, so always confirm with a match):
 
     build/tuner generate standard 15 100 9 4000 1 >> data/s15.txt
@@ -40,14 +60,6 @@ Learn the order of the moves, from positions sampled inside the engine's own sea
     build/tuner sample freestyle 15 120 9 1 nets/freestyle15.bin data/nn.txt > data/order-f15.txt
     build/tuner sample freestyle 20 100 9 1 - data/f20.txt > data/order-f20.txt
     tools/train_order.py src/order_freestyle.inc data/order-f15.txt data/order-f20.txt
-
-The program picks the trained network for the board and rule from its own folder, where the build puts them, and plays without one if there is none. A file to use for every board, or `none`, can be given as argument:
-
-    build/pbrain-gobang64 none
-
-Build the Windows program on macOS or Linux with mingw-w64. It needs the networks (`*.bin`) beside it, Windows 10 or later, and a processor with AVX2:
-
-    cmake -S . -B build-windows -DCMAKE_TOOLCHAIN_FILE=cmake/windows.cmake && cmake --build build-windows
 
 Train a network (needs PyTorch and numpy; `--help` explains the design), and play with it:
 

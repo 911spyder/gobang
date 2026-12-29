@@ -10,6 +10,7 @@ This is a guided tour of the engine for people who like to know how things work.
 | [3. The search](3-search.md) | How it looks ahead, and what it dares to skip | Curious readers, programmers |
 | [4. Judging a position](4-evaluation.md) | The learned score and the neural network | Curious readers, programmers |
 | [5. Learning and testing](5-learning.md) | Where the knowledge comes from, and how we know a change helps | Everyone |
+| [6. Playing against it](6-playing.md) | Download, setup, and what the engine tells you while it thinks | Everyone |
 
 Unfamiliar word? See the [glossary](#glossary).
 
@@ -36,7 +37,7 @@ flowchart LR
 - **Board.** Knows at any moment what every empty cell would mean to either player, for example "white would get an open four here".
 - **Threat solver.** Looks only at moves that force the opponent to answer. That lets it see some wins more than ten moves ahead.
 - **Search.** Looks at everything else: my move, your reply, my reply to that, and so on.
-- **Evaluation.** Turns a position into a number: how likely is the side to move to win? It was learned from games the engine played against itself. A small neural network makes it more accurate.
+- **Evaluation.** Turns a position into a number: how likely is the side to move to win? It was learned from games the engine played against itself. A small neural network makes it more accurate, one for each kind of board used in the tournament.
 
 ## From the opponent's move to ours
 
@@ -60,17 +61,17 @@ Here is a real example, with six stones on the board. "Moves ahead" counts the m
 
 | Moves ahead | Positions looked at | Time | Favourite |
 |---:|---:|---:|---|
-| 1 | 65 | under 1 ms | 9,7 |
-| 3 | 324 | under 1 ms | 10,7 |
-| 6 | 1,214 | 2 ms | 10,7 |
-| 9 | 5,888 | 12 ms | 10,7 |
-| 12 | 71,820 | 81 ms | 10,7 |
+| 1 | 63 | under 1 ms | 9,7 |
+| 3 | 339 | 1 ms | 10,7 |
+| 6 | 1,219 | 3 ms | 10,7 |
+| 9 | 6,214 | 14 ms | 10,7 |
+| 12 | 60,965 | 102 ms | 10,7 |
 
-If the engine tried just 16 moves in each position, looking 12 moves ahead would mean about 280 trillion lines of play. It gets by with 72,000 positions. How that is possible is the subject of [chapter 3](3-search.md).
+If the engine tried just 16 moves in each position, looking 12 moves ahead would mean about 280 trillion lines of play. It gets by with 61,000 positions. How that is possible is the subject of [chapter 3](3-search.md).
 
 ## Where the engine stands
 
-Version 0.6 is clearly stronger than its predecessors, but still far from the top. In 100 games at 0.1 seconds per move against [Rapfi](https://github.com/dhbloo/rapfi), one of the strongest engines there are, it won 5, lost 93 and drew 2. [Chapter 5](5-learning.md) shows how we measure this, and what we think is missing.
+Every version so far has been stronger than the one before, but the engine is still far from the top. Against [Rapfi](https://github.com/dhbloo/rapfi), one of the strongest engines there are, it wins about one game in ten at 0.1 seconds per move. [Chapter 5](5-learning.md) shows how we measure this, and what we think is missing.
 
 ## Glossary
 

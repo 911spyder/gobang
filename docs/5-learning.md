@@ -1,6 +1,6 @@
 # 5. Learning and testing
 
-[Judging a position](4-evaluation.md) · [Overview](README.md)
+[Judging a position](4-evaluation.md) · [Overview](README.md) · Next: [Playing against it](6-playing.md)
 
 Nobody told the engine how much an open three improves the chances of winning. It found out by playing against itself, hundreds of thousands of times.
 
@@ -51,28 +51,38 @@ The caution is justified. In one round of tests for v0.6, one shortcut made the 
 
 ## Results so far
 
-Each at 0.1 seconds per move, on freestyle 15×15 and opening set B:
+What each version gained over the one before, in Elo, at 0.1 seconds per move. The range in brackets contains the true value with 95% probability.
 
-| Version | Main change | Elo gained | 95% range |
-|---|---|---:|---|
-| v0.4 | Network trained on more and better games | +64 | +30 to +99 |
-| v0.5 | Network looks at 25 regions | +43 | +11 to +76 |
-| v0.6 | More selective search | +96 | +66 to +128 |
+| Version | Main change | Freestyle 15×15 | Freestyle 20×20 | Standard 15×15 |
+|---|---|---|---|---|
+| v0.4 | Network trained on more and better games | **+64** (+30 to +99) | – | – |
+| v0.5 | Network looks at 25 regions | **+43** (+11 to +76) | – | – |
+| v0.6 | More selective search | **+96** (+66 to +128) | **+131** (+97 to +168) | **+103** (+70 to +137) |
+| v0.7 | Learned order of moves | **+39** (+10 to +69) | **+44** (+12 to +76) | +16 (−15 to +47) |
+| v0.8 | Networks for 20×20 and standard | – | **+123** (+88 to +161) | **+146** (+112 to +183) |
 
-The search of v0.6 also gained on the board types without a network: +103 (+70 to +137) with the standard rule and +131 (+97 to +168) on 20×20.
+A dash means that the version changed nothing there. Each number comes from 400 games. Where there are two sets of openings, it is from the second one, which played no part in choosing the change. The gain of v0.7 in standard is too small to be certain.
 
 ## What is still missing
 
-Against Rapfi the engine loses more than 90% of its games. The reason we found: with a similar number of positions, Rapfi looks much further ahead.
+Against Rapfi the engine loses about nine games out of ten. In 100 games on each board:
 
-| At 0.1 seconds, in 28 difficult positions | Before v0.6 | v0.6 | Rapfi |
+| | Won | Lost | Drawn |
 |---|---:|---:|---:|
-| Typical depth | 7 | 8 | 13 |
-| Played a losing move | 22 | 16 | 4 |
+| Freestyle 15×15 (v0.7) | 7 | 93 | 0 |
+| Freestyle 20×20 (v0.8) | 10 | 90 | 0 |
+| Standard 15×15 (v0.8) | 11 | 87 | 2 |
 
-These positions come from games that v0.5 lost, and Rapfi was also the judge, so the comparison flatters it. The two engines may also count depth differently. But the direction is clear: the search has to waste even less. Learning the order of the moves was one step in that direction.
+The main reason we found: with a similar number of positions, Rapfi looks much further ahead.
 
-Also still open: the engine has not played at real tournament time limits. The Windows program is built and tested automatically with every push.
+| At 0.1 seconds, in 28 difficult positions | Before v0.6 | v0.6 | v0.7 | Rapfi |
+|---|---:|---:|---:|---:|
+| Typical depth | 7 | 8 | 8 | 13 |
+| Played a losing move | 22 | 16 | 18 | 4 |
+
+These positions come from games that v0.5 lost, and Rapfi was also the judge, so the comparison flatters it. The two engines may also count depth differently. But the direction is clear: the search has to waste even less. The learned order of moves in v0.7 won games, but didn't help in these positions.
+
+Also still open: almost all our tests use very short thinking times, while tournament games allow much longer ones.
 
 <details>
 <summary><b>Details for programmers</b></summary>
@@ -81,14 +91,24 @@ Also still open: the engine has not played at real tournament time limits. The W
 
 **The network** is trained by [`tools/train_net.py`](../tools/train_net.py) (PyTorch). The target is 90% the search's score and 10% the result of the game, both as probabilities. Positions before a random move don't use the result, as it says nothing about them. Training and test games are split by opening, since games with the same opening share positions.
 
-**Measuring training.** The loss is the cross-entropy minus the part that no prediction could avoid. On unseen games the static evaluation has 0.0699 and the current network 0.0431. A lower loss suggests stronger play, but doesn't guarantee it. Matches decide.
+**Measuring training.** The loss is the cross-entropy minus the part that no prediction could avoid. On unseen games, the static evaluation and the network score:
+
+| | Static evaluation | With network |
+|---|---:|---:|
+| Freestyle 15×15 | 0.0699 | 0.0431 |
+| Freestyle 20×20 | 0.0772 | 0.0519 |
+| Standard 15×15 | 0.0784 | 0.0529 |
+
+ A lower loss suggests stronger play, but doesn't guarantee it. Matches decide.
 
 **Matches** are run by [`tools/match.py`](../tools/match.py) with any engine that speaks the Gomocup protocol. The range comes from the results of *pairs* of games, as the two games of an opening are related.
 
-**Tests.** `ctest` compares the pattern tables with a simple independent referee, the defence finder with trying every move, the solver's wins with all possible replies, and the network's running sums with a fresh calculation.
+**A new kind of board** starts from an existing network (`--start`). From nothing, the loss was 0.0569 instead of 0.0519 on 20×20, and 0.0564 instead of 0.0529 in standard. Before that, the unchanged freestyle 15×15 network was already worth +94 Elo in standard, but cost 106 on 20×20.
+
+**Tests.** `ctest` compares the pattern tables with a simple independent referee, the defence finder with trying every move, the solver's wins with all possible replies, the network's running sums with a fresh calculation, and checks that each board gets its network. With every push, GitHub builds the Windows program and tests that very file on Windows.
 
 **Rapfi** is under the GPL. It serves as a sparring partner and to pick balanced openings. None of its code is used, and none of its scores are used for training.
 
 </details>
 
-[Judging a position](4-evaluation.md) · [Overview](README.md)
+[Judging a position](4-evaluation.md) · [Overview](README.md) · Next: [Playing against it](6-playing.md)
