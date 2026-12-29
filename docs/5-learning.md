@@ -63,6 +63,14 @@ What each version gained over the one before, in Elo, at 0.1 seconds per move. T
 
 A dash means that the version changed nothing there. Each number comes from 400 games. Where there are two sets of openings, it is from the second one, which played no part in choosing the change. The gain of v0.7 in standard is too small to be certain.
 
+**Do the networks also help with more time?** Yes. At 3 seconds per move, thirty times as long, the engine with its network played 200 games on each board against itself without one:
+
+| | Won | Lost | Drawn | Elo gained | 95% range |
+|---|---:|---:|---:|---:|---|
+| Freestyle 15×15 | 123 | 65 | 12 | +104 | +58 to +153 |
+| Freestyle 20×20 | 127 | 73 | 0 | +96 | +47 to +150 |
+| Standard 15×15 | 121 | 56 | 23 | +117 | +72 to +166 |
+
 ## What is still missing
 
 Against Rapfi the engine loses about nine games out of ten. In 100 games on each board:
@@ -82,7 +90,7 @@ The main reason we found: with a similar number of positions, Rapfi looks much f
 
 These positions come from games that v0.5 lost, and Rapfi was also the judge, so the comparison flatters it. The two engines may also count depth differently. But the direction is clear: the search has to waste even less. The learned order of moves in v0.7 won games, but didn't help in these positions.
 
-Also still open: almost all our tests use very short thinking times, while tournament games allow much longer ones.
+Also still open: the networks have proven themselves at 3 seconds per move, but the settings of the search were chosen at 0.1 seconds. Tournament games allow much more, and other settings may be better there.
 
 <details>
 <summary><b>Details for programmers</b></summary>
