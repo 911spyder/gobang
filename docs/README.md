@@ -62,12 +62,12 @@ Here is a real example, with six stones on the board. "Moves ahead" counts the m
 | Moves ahead | Positions looked at | Time | Favourite |
 |---:|---:|---:|---|
 | 1 | 63 | under 1 ms | 9,7 |
-| 3 | 339 | 1 ms | 10,7 |
-| 6 | 1,219 | 3 ms | 10,7 |
-| 9 | 6,214 | 14 ms | 10,7 |
-| 12 | 60,965 | 102 ms | 10,7 |
+| 3 | 363 | under 1 ms | 10,7 |
+| 6 | 1,349 | 3 ms | 10,7 |
+| 9 | 6,628 | 13 ms | 10,7 |
+| 12 | 85,922 | 93 ms | 10,7 |
 
-If the engine tried just 16 moves in each position, looking 12 moves ahead would mean about 280 trillion lines of play. It gets by with 61,000 positions. How that is possible is the subject of [chapter 3](3-search.md).
+If the engine tried just 24 moves in each position, looking 12 moves ahead would mean about 37,000 trillion lines of play. It gets by with 86,000 positions. How that is possible is the subject of [chapter 3](3-search.md).
 
 ## Where the engine stands
 

@@ -33,7 +33,7 @@ Alpha-beta alone isn't enough. A strong engine also skips things that *probably*
 | Shortcut | The idea |
 |---|---|
 | **Only nearby cells** | A move far from all stones is hardly ever good |
-| **Only the best 16 moves** | Ranked as above. For our own next move it's 60 |
+| **Only the best 24 moves** | Ranked as above. For our own next move it's 60 |
 | **Skipping unlikely moves** | A move whose learned value is far below the best one's is left out |
 | **Late moves less deeply** | A move that is tried late and makes no threat is first searched less deeply. If it surprises us, it is searched again properly |
 | **Skipping late moves** | Close to the end of a line, late moves without a threat are left out altogether |
@@ -69,7 +69,7 @@ Different orders of moves often lead to the same position. A large table, the *t
 
 ## Being sure about a win
 
-Because the search looks at only 16 moves per position, a position can *look* lost when the saving move just wasn't among them. For comparing moves that's good enough. For the claim "I've won, I can stop thinking" it isn't.
+Because the search looks at only 24 moves per position, a position can *look* lost when the saving move just wasn't among them. For comparing moves that's good enough. For the claim "I've won, I can stop thinking" it isn't.
 
 So when a round of the search ends with a win or loss, it is repeated in **careful mode**. Then every candidate has to fail before a position counts as lost, and older results without that care are ignored. Only if the claim survives does the engine rely on it. (Version 0.5 once announced a win after a thousandth of a second in a position that was actually lost.)
 
@@ -82,10 +82,10 @@ All of this is in [`src/search.cpp`](../src/search.cpp). It is an iterative deep
 
 | Shortcut | Applies to | Rule |
 |---|---|---|
-| Moves per node | all | 16; 60 at the root |
+| Moves per node | all | 24; 60 at the root |
 | Far ahead | narrow, d ≤ 6 | static score ≥ beta + 800·d |
 | Far behind | narrow, d ≤ 5, no four to play | static score ≤ alpha − 1000·d |
-| Skip unlikely moves | narrow, d ≤ 8, not defending, no four | value more than 5.0 below the best |
+| Skip unlikely moves | narrow, d ≤ 8, not defending, no four | value more than 8.0 below the best |
 | Skip late moves | narrow, d ≤ 8, quiet | i ≥ 6 + d²/2 |
 | Reduce quiet moves | d ≥ 2, i ≥ 2 | by ln(d)·ln(i+1)/2 plies, rounded; 1 more in narrow nodes |
 | Reduce late threats | d ≥ 3, i ≥ 4 | by 1 ply |

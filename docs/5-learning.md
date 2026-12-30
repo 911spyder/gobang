@@ -90,7 +90,20 @@ The main reason we found: with a similar number of positions, Rapfi looks much f
 
 These positions come from games that v0.5 lost, and Rapfi was also the judge, so the comparison flatters it. The two engines may also count depth differently. But the direction is clear: the search has to waste even less. The learned order of moves in v0.7 won games, but didn't help in these positions.
 
-Also still open: the networks have proven themselves at 3 seconds per move, but the settings of the search were chosen at 0.1 seconds. Tournament games allow much more, and other settings may be better there.
+**More time does not close the gap.** At 3 seconds per move, v0.8 won 6 of 100 games on freestyle 15×15, lost 91 and drew 3.
+
+## Settings for longer games
+
+The settings of the search were first chosen at 0.1 seconds per move. At 3 seconds, a more careful search is better: it looks at 24 moves per position instead of 16, and skips fewer of those that the learned order rates poorly. We tried seven changes in 200 games each, and then this combination against v0.8 in 400 games per row, on the second set of openings:
+
+| | Time per move | Elo gained | 95% range |
+|---|---|---:|---|
+| Freestyle 15×15 | 3 s | +41 | +12 to +71 |
+| Freestyle 20×20 | 3 s | +40 | +9 to +72 |
+| Standard 15×15 | 3 s | +87 | +59 to +116 |
+| Freestyle 15×15 | 0.1 s | 0 | −29 to +29 |
+
+Tournament games may allow even more time, which we have not tested.
 
 <details>
 <summary><b>Details for programmers</b></summary>

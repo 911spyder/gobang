@@ -18,10 +18,10 @@ constexpr int INF = 32000;
 constexpr int SAMPLE_INTERVAL = 200;
 constexpr int SAMPLE_WIDTH = 48;
 constexpr int MAX_MOVES = MAX_SIZE * MAX_SIZE;
-// How many candidates are considered. Narrower inner nodes make the search deeper; 16 beat 12
-// in matches. See careful_ for the others.
+// How many candidates are considered. Narrower inner nodes make the search deeper, but at
+// 3 seconds per move 24 beat 16, together with a wider UNLIKELY_GAP. See careful_ for the others.
 constexpr int ROOT_WIDTH = 60;
-constexpr int NODE_WIDTH = 16;
+constexpr int NODE_WIDTH = 24;
 // Pruning settings, found by matches. Scores are in units of EVAL_SCALE.
 // Larger: late moves are searched more deeply.
 constexpr double REDUCTION_DIVISOR = 2.0;
@@ -33,7 +33,7 @@ constexpr int LATE_DEFENCE = 3;
 constexpr int LATE_MOVE_BASE = 6;
 constexpr int LATE_MOVE_DEPTH = 8;
 // Up to UNLIKELY_DEPTH, moves whose learned value is this far below the best one's are skipped.
-constexpr int UNLIKELY_GAP = 5 * ORDER_SCALE;
+constexpr int UNLIKELY_GAP = 8 * ORDER_SCALE;
 constexpr int UNLIKELY_DEPTH = 8;
 // Up to AHEAD_DEPTH, a lead of MARGIN * depth over beta ends the search of a node.
 constexpr int AHEAD_MARGIN = 800;  // per ply of remaining depth
