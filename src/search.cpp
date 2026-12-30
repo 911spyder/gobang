@@ -405,8 +405,13 @@ SearchResult Searcher::search(const Board& position, const Limits& limits) {
     // With an immediate win or a single legal defence there is nothing to think about.
     bool forced = b.count(us, C_FIVE) || b.count(them, C_FIVE) || b.count(us, C_OPEN_FOUR);
 
-    // Fallback in case the budget runs out before the first move is searched.
-    if (!forced) {
+    // Fallback in case the budget runs out before the first move is searched. With almost no time
+    // left on the clock, that is at once.
+    if (forced) {
+        result.move = b.count(us, C_FIVE)     ? b.find(us, C_FIVE)
+                      : b.count(them, C_FIVE) ? b.find(them, C_FIVE)
+                                              : b.find(us, C_OPEN_FOUR);
+    } else {
         generate(b, moves_.data(), NO_CELL, 0);
         result.move = moves_[0].cell;
     }

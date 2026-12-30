@@ -48,6 +48,24 @@ class ProtocolTests(unittest.TestCase):
         self.assertTrue(all(l.startswith("ERROR") for l in out[2:5]), out)
         self.assertTrue(out[5].startswith("UNKNOWN"))
 
+    def test_no_time_left(self):
+        four = ["7,7,{0}", "0,0,{1}", "7,8,{0}", "0,2,{1}", "7,9,{0}", "0,4,{1}", "7,10,{0}", "7,6,{1}"]
+        three = ["7,7,1", "0,0,2", "7,8,1", "0,2,2", "7,9,1", "0,4,2"]
+        cases = (([c.format(2, 1) for c in four], ["7,11"]),  # block a four
+                 ([c.format(1, 2) for c in four], ["7,11"]),  # complete five
+                 (three, ["7,6", "7,10"]),                    # make an open four
+                 (["7,7,1", "8,8,2"], None))                  # anything legal
+        for stones, expected in cases:
+            for left in (0, 1, 10, 33, 40):
+                run = subprocess.run([ENGINE], input="\n".join(["START 15", "INFO timeout_turn 1000", "INFO timeout_match 15000",
+                                                                f"INFO time_left {left}", "BOARD", *stones, "DONE", "END", ""]),
+                                     text=True, capture_output=True, timeout=30)
+                self.assertEqual(run.returncode, 0)
+                move = run.stdout.split()[-1]
+                self.assertRegex(move, r"^\d+,\d+$")
+                if expected:
+                    self.assertIn(move, expected)
+
     def test_network_fits_the_board(self):
         for size, rule, name in ((15, 0, "freestyle15"), (20, 0, "freestyle20"), (15, 1, "standard15"), (20, 1, "none")):
             for order in ((f"START {size}", f"INFO rule {rule}"), (f"INFO rule {rule}", f"START {size}")):
