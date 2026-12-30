@@ -50,14 +50,14 @@ You can also type these lines yourself in a terminal. Columns and rows count fro
 
 Before each move the engine writes a line to the log:
 
-    MESSAGE depth 12 score 8496 nodes 60965 ms 102 net freestyle15
+    MESSAGE depth 12 score 8496 nodes 85922 ms 93 net freestyle15
 
 | Part | Meaning |
 |---|---|
 | `depth 12` | It looked 12 moves ahead, counting both players. Forced lines are followed further |
 | `score 8496` | How good it thinks its position is: 0 is even, 1600 means a 73% chance of winning ([more](4-evaluation.md#what-the-number-means)). Above 29,000 it has found a win, below −29,000 a loss |
-| `nodes 60965` | How many positions it looked at |
-| `ms 102` | How long it took, in thousandths of a second |
+| `nodes 85922` | How many positions it looked at |
+| `ms 93` | How long it took, in thousandths of a second |
 | `net freestyle15` | The network it uses. `none` on a board that should have one means that the file is missing |
 
 ## How it uses its time
